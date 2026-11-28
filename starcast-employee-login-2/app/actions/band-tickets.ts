@@ -1656,6 +1656,162 @@ export async function getEventPrintTicketsData(eventId: string) {
   }
 }
 
+/** Fetch the signed-in member's full ticket pass list (upcoming + past) and order purchase history */
+export async function getMyTicketHistory() {
+  try {
+    const viewer = await requireViewer()
+
+    const [viewerProfile] = await db
+      .select({ email: profiles.email })
+      .from(profiles)
+      .where(eq(profiles.userId, viewer.userId))
+      .limit(1)
+
+    const userEmail = viewerProfile?.email?.trim() || null
+
+    const instanceMatch = [eq(bandTicketOrders.buyerUserId, viewer.userId)]
+    const orderMatch = [eq(bandTicketOrders.buyerUserId, viewer.userId)]
+    if (userEmail) {
+      instanceMatch.push(ilike(bandTicketInstances.holderEmail, userEmail))
+      instanceMatch.push(ilike(bandTicketOrders.buyerEmail, userEmail))
+      orderMatch.push(ilike(bandTicketOrders.buyerEmail, userEmail))
+    }
+
+    const [ticketRows, orderRows] = await Promise.all([
+      db
+        .select({
+          instance: bandTicketInstances,
+          event: bandEvents,
+          band: {
+            id: bands.id,
+            name: bands.name,
+            slug: bands.slug,
+          },
+          order: {
+            id: bandTicketOrders.id,
+            totalCents: bandTicketOrders.totalCents,
+            unitPriceCents: bandTicketOrders.unitPriceCents,
+            status: bandTicketOrders.status,
+            stripeSessionId: bandTicketOrders.stripeSessionId,
+            createdAt: bandTicketOrders.createdAt,
+          },
+        })
+        .from(bandTicketInstances)
+        .innerJoin(bandTicketOrders, eq(bandTicketOrders.id, bandTicketInstances.orderId))
+        .innerJoin(bandEvents, eq(bandEvents.id, bandTicketInstances.eventId))
+        .leftJoin(bands, eq(bands.id, bandTicketInstances.bandId))
+        .where(
+          and(
+            inArray(bandTicketOrders.status, ["paid", "refunded", "cancelled"]),
+            sql`${bandTicketOrders.stripeSessionId} IS DISTINCT FROM 'physical-print'`,
+            or(...instanceMatch)
+          )
+        )
+        .orderBy(desc(bandTicketInstances.createdAt)),
+      db
+        .select({
+          order: bandTicketOrders,
+          event: bandEvents,
+          bandName: bands.name,
+        })
+        .from(bandTicketOrders)
+        .innerJoin(bandEvents, eq(bandEvents.id, bandTicketOrders.eventId))
+        .leftJoin(bands, eq(bands.id, bandTicketOrders.bandId))
+        .where(
+          and(
+            inArray(bandTicketOrders.status, ["paid", "refunded", "cancelled"]),
+            sql`${bandTicketOrders.stripeSessionId} IS DISTINCT FROM 'physical-print'`,
+            or(...orderMatch)
+          )
+        )
+        .orderBy(desc(bandTicketOrders.createdAt)),
+    ])
+
+    const nowMs = Date.now()
+
+    const tickets = ticketRows.map(({ instance, event, band, order }) => {
+      const endDate = resolveEventEndDate(event.eventDate, event.eventEndDate)
+      const isEventPast = endDate.getTime() < nowMs || event.status === "past" || event.status === "cancelled"
+      const isInactivePass =
+        isEventPast ||
+        instance.status === "checked_in" ||
+        instance.status === "cancelled" ||
+        instance.status === "refunded" ||
+        order.status === "refunded"
+
+      return {
+        id: instance.id,
+        orderId: order.id,
+        qrToken: instance.qrToken,
+        ticketNumber: instance.ticketNumber,
+        ticketTier: (instance.ticketTier === "vip" ? "vip" : "general") as "general" | "vip",
+        status: instance.status,
+        checkedInAt: instance.checkedInAt ? instance.checkedInAt.toISOString() : null,
+        purchasedAt: order.createdAt.toISOString(),
+        unitPriceCents: order.unitPriceCents ?? event.priceCents ?? 0,
+        orderStatus: order.status,
+        eventId: event.id,
+        eventTitle: event.title,
+        organizerName: band?.name || event.organizerName || "StarCast Event",
+        venueName: event.venueName,
+        eventDate: event.eventDate.toISOString(),
+        eventEndDate: endDate.toISOString(),
+        startTime: event.startTime || "8:00 PM",
+        isPastOrUsed: isInactivePass,
+        isEventPast,
+      }
+    })
+
+    const tokensByOrderId = new Map<string, Array<{ qrToken: string; ticketNumber: number }>>()
+    for (const t of tickets) {
+      const arr = tokensByOrderId.get(t.orderId) || []
+      arr.push({ qrToken: t.qrToken, ticketNumber: t.ticketNumber })
+      tokensByOrderId.set(t.orderId, arr)
+    }
+
+    const orders = orderRows.map(({ order, event, bandName }) => {
+      const endDate = resolveEventEndDate(event.eventDate, event.eventEndDate)
+      const paymentType =
+        order.stripeSessionId === "cash-door"
+          ? "Door Cash"
+          : order.totalCents === 0
+            ? "Free Reservation"
+            : "Stripe Card"
+      return {
+        id: order.id,
+        eventId: event.id,
+        eventTitle: event.title,
+        organizerName: bandName || event.organizerName || "StarCast Event",
+        venueName: event.venueName,
+        eventDate: event.eventDate.toISOString(),
+        eventEndDate: endDate.toISOString(),
+        isEventPast: endDate.getTime() < nowMs,
+        ticketTier: (order.ticketTier === "vip" ? "vip" : "general") as "general" | "vip",
+        quantity: order.quantity,
+        unitPriceCents: order.unitPriceCents,
+        totalCents: order.totalCents,
+        status: order.status,
+        paymentType,
+        purchasedAt: order.createdAt.toISOString(),
+        passes: (tokensByOrderId.get(order.id) || []).sort((a, b) => a.ticketNumber - b.ticketNumber),
+      }
+    })
+
+    return {
+      success: true,
+      tickets,
+      orders,
+    }
+  } catch (err: any) {
+    console.error("getMyTicketHistory error:", err)
+    return {
+      success: false,
+      tickets: [],
+      orders: [],
+    }
+  }
+}
+
 /** Ticket Seller Central: accessible to all admin-approved ticket sellers (user-level or band-level) AND admins */
 export async function getTicketSellerCentralData() {
   try {

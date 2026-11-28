@@ -4,11 +4,13 @@ import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { getViewerPermissions } from "@/lib/permissions"
 import { db } from "@/lib/db"
-import { bandEvents, bands, bandTicketInstances, bandTicketOrders, profiles } from "@/lib/db/schema"
-import { eq, and, gte, asc, desc, or, ilike, sql } from "drizzle-orm"
-import { Ticket, Calendar, MapPin, ArrowRight, Music, QrCode, LogIn, CheckCircle2 } from "lucide-react"
+import { bandEvents, bands, profiles } from "@/lib/db/schema"
+import { eq, and, asc, sql } from "drizzle-orm"
+import { Calendar, MapPin, ArrowRight, Music, QrCode, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { getMyTicketHistory } from "@/app/actions/band-tickets"
+import { MyTicketsSection, type UserTicketItem, type UserOrderHistoryItem } from "./my-tickets-section"
 
 export const dynamic = "force-dynamic"
 
@@ -43,15 +45,11 @@ export default async function TicketsPage() {
     .orderBy(asc(bandEvents.eventDate))
 
   let isApprovedSeller = false
-  let myTickets: Array<{
-    instance: typeof bandTicketInstances.$inferSelect
-    event: typeof bandEvents.$inferSelect
-    band: { id: string; name: string; slug: string | null } | null
-    order: { totalCents: number; unitPriceCents: number }
-  }> = []
+  let myTickets: UserTicketItem[] = []
+  let myOrders: UserOrderHistoryItem[] = []
 
   if (session?.user) {
-    const [viewer, [userProfile], approvedRows] = await Promise.all([
+    const [viewer, [userProfile], approvedRows, historyRes] = await Promise.all([
       getViewerPermissions().catch(() => null),
       db
         .select({ ticketingStatus: profiles.ticketingStatus })
@@ -63,38 +61,15 @@ export default async function TicketsPage() {
         .from(bands)
         .where(and(eq(bands.ownerUserId, session.user.id), eq(bands.ticketingStatus, "approved")))
         .limit(1),
+      getMyTicketHistory(),
     ])
     isApprovedSeller =
       userProfile?.ticketingStatus === "approved" ||
       approvedRows.length > 0 ||
       Boolean(viewer?.isAdmin)
 
-    const matchConditions = [eq(bandTicketOrders.buyerUserId, session.user.id)]
-    if (session.user.email) {
-      matchConditions.push(ilike(bandTicketInstances.holderEmail, session.user.email))
-      matchConditions.push(ilike(bandTicketOrders.buyerEmail, session.user.email))
-    }
-
-    myTickets = await db
-      .select({
-        instance: bandTicketInstances,
-        event: bandEvents,
-        band: {
-          id: bands.id,
-          name: bands.name,
-          slug: bands.slug,
-        },
-        order: {
-          totalCents: bandTicketOrders.totalCents,
-          unitPriceCents: bandTicketOrders.unitPriceCents,
-        },
-      })
-      .from(bandTicketInstances)
-      .innerJoin(bandTicketOrders, eq(bandTicketOrders.id, bandTicketInstances.orderId))
-      .innerJoin(bandEvents, eq(bandEvents.id, bandTicketInstances.eventId))
-      .leftJoin(bands, eq(bands.id, bandTicketInstances.bandId))
-      .where(and(eq(bandTicketOrders.status, "paid"), or(...matchConditions)))
-      .orderBy(desc(bandTicketInstances.createdAt))
+    myTickets = historyRes.tickets || []
+    myOrders = historyRes.orders || []
   }
 
   return (
@@ -151,12 +126,12 @@ export default async function TicketsPage() {
           </div>
         </div>
 
-        {/* ── MY TICKETS SECTION ── */}
+        {/* ── MY TICKETS & PURCHASE HISTORY SECTION ── */}
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl sm:text-2xl font-extrabold text-[#f5f7ff] flex items-center gap-2">
               <QrCode className="w-5 h-5 text-[#20efe0]" />
-              My Tickets
+              My Tickets &amp; Purchase History
               {session?.user && myTickets.length > 0 && (
                 <Badge className="bg-[#20efe0]/15 text-[#20efe0] border-[#20efe0]/40 text-xs font-mono ml-1">
                   {myTickets.length}
@@ -168,9 +143,9 @@ export default async function TicketsPage() {
           {!session?.user ? (
             <div className="rounded-3xl border border-[#20205a] bg-[#0c0c3f]/65 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-base font-bold text-[#f5f7ff]">Sign in to view your tickets</p>
+                <p className="text-base font-bold text-[#f5f7ff]">Sign in to view your tickets &amp; purchase history</p>
                 <p className="text-xs sm:text-sm text-[#9a9fc4]">
-                  Any free passes you save or paid tickets you buy will appear here with your QR code ready for the door.
+                  View active QR passes ready for the door, previous tickets from past shows, and your full order history.
                 </p>
               </div>
               <Button
@@ -183,101 +158,8 @@ export default async function TicketsPage() {
                 </Link>
               </Button>
             </div>
-          ) : myTickets.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-[#20205a] bg-[#0c0c3f]/40 p-6 text-center space-y-1.5">
-              <p className="text-sm font-bold text-[#f5f7ff]">You have no saved or purchased tickets yet</p>
-              <p className="text-xs text-[#9a9fc4]">
-                When you claim a free ticket or buy a pass, your QR tickets will be saved right here.
-              </p>
-            </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {myTickets.map(({ instance, event, band, order }) => {
-                const isCheckedIn = instance.status === "checked_in"
-                const isCancelled = instance.status === "cancelled" || instance.status === "refunded"
-                const isFree = (order.unitPriceCents ?? event.priceCents ?? 0) === 0
-                return (
-                  <div
-                    key={instance.id}
-                    className="rounded-3xl border border-[#20efe0]/35 bg-gradient-to-br from-[#0c0c3f] to-[#081036] p-5 flex flex-col justify-between gap-4 shadow-lg"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#ffd166] uppercase tracking-wider truncate">
-                          {band?.name || event.organizerName || "StarCast Event"}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {instance.ticketTier === "vip" && (
-                            <Badge className="bg-[#ffd166]/20 text-[#ffd166] border border-[#ffd166]/50 text-[10px] font-extrabold">
-                              ★ VIP TABLE
-                            </Badge>
-                          )}
-                          <Badge
-                            variant="outline"
-                            className="border-[#20205a] bg-[#05052d] text-[#cbd0f2] text-[10px] font-mono"
-                          >
-                            {isFree ? "FREE" : `$${((order.unitPriceCents ?? event.priceCents) / 100).toFixed(2)}`}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={
-                              isCheckedIn
-                                ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10 text-[10px]"
-                                : isCancelled
-                                ? "border-red-500/40 text-red-400 bg-red-500/10 text-[10px]"
-                                : "border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[10px]"
-                            }
-                          >
-                            {isCheckedIn ? "Checked In" : isCancelled ? instance.status : "Valid Pass"}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      <h3 className="text-lg font-extrabold text-[#f5f7ff] leading-snug">
-                        {event.title}
-                      </h3>
-
-                      <div className="space-y-1 text-xs text-[#cbd0f2]">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-3.5 h-3.5 text-[#ffd166] shrink-0" />
-                          <span>
-                            {new Date(event.eventDate).toLocaleDateString("en-US", {
-                              timeZone: "America/Chicago",
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}{" "}
-                            &bull; {event.startTime || "8:00 PM"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-[#20efe0] shrink-0" />
-                          <span>{event.venueName}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#20205a]/70">
-                      <span className="text-xs font-mono text-[#9a9fc4] flex items-center gap-1.5">
-                        {isCheckedIn && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-                        Ticket #{instance.ticketNumber}
-                      </span>
-                      <Button
-                        asChild
-                        size="sm"
-                        className="bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold rounded-xl h-9 px-4 text-xs"
-                      >
-                        <Link href={`/tickets/${instance.qrToken}`}>
-                          <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                          View QR Ticket
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            <MyTicketsSection tickets={myTickets} orders={myOrders} />
           )}
         </section>
 

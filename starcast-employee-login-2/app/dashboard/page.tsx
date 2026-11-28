@@ -18,8 +18,9 @@ import { ResponsiveHeader } from "@/components/responsive-header"
 import { Footer } from "@/components/footer"
 import { LoadingScreen } from "@/components/loading-screen"
 import { Badge } from "@/components/ui/badge"
-import { Music, ChevronRight, Video, ShieldAlert, Sparkles, Smartphone, CheckCircle2, AlertCircle, ShieldCheck, FileText, ExternalLink, Bell, Ticket, Palette } from "lucide-react"
+import { Music, ChevronRight, Video, ShieldAlert, Sparkles, Smartphone, CheckCircle2, AlertCircle, ShieldCheck, FileText, ExternalLink, Bell, Ticket, Palette, QrCode, History } from "lucide-react"
 import { getMyBands } from "@/app/actions/bands"
+import { getMyTicketHistory } from "@/app/actions/band-tickets"
 import { NotificationFeed } from "@/components/dashboard/notification-feed"
 import { getFrameById, getBannerById } from "@/lib/profile-progression"
 
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [userBand, setUserBand] = useState<any | null>(null)
   const [savedArticles, setSavedArticles] = useState<SavedArticle[]>([])
+  const [myTickets, setMyTickets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
@@ -89,10 +91,11 @@ export default function DashboardPage() {
 
   const fetchProfile = async () => {
     try {
-      const [data, saved, bandsData] = await Promise.all([
+      const [data, saved, bandsData, ticketHist] = await Promise.all([
         getMyProfile(),
         getMySavedArticles(),
         getMyBands(),
+        getMyTicketHistory().catch(() => ({ tickets: [] })),
       ])
       if (!data) {
         router.push("/login")
@@ -103,6 +106,7 @@ export default function DashboardPage() {
       setPhoneVerified(Boolean((data as any).phoneVerified))
       setSavedArticles(saved as SavedArticle[])
       setUserBand(bandsData?.[0] || null)
+      setMyTickets(ticketHist?.tickets || [])
       setLoading(false)
     } catch {
       router.push("/login")
@@ -548,6 +552,91 @@ export default function DashboardPage() {
               </Link>
             )}
           </div>
+        </section>
+
+        {/* ── MY TICKETS & PURCHASE HISTORY ── */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold text-[#f5f7ff] flex items-center gap-2">
+              <History className="w-4 h-4 text-[#20efe0]" />
+              My Tickets &amp; Purchase History
+              {myTickets.length > 0 && (
+                <Badge className="bg-[#20efe0]/15 text-[#20efe0] border border-[#20efe0]/35 text-xs font-mono">
+                  {myTickets.length}
+                </Badge>
+              )}
+            </h2>
+            <Link
+              href="/tickets#history"
+              className="text-sm text-[#20efe0] hover:underline underline-offset-2"
+            >
+              View full ticket history &rarr;
+            </Link>
+          </div>
+          <Card className="border-[#20205a] bg-[#0c0c3f]/50">
+            <CardContent className="pt-6">
+              {myTickets.length === 0 ? (
+                <div className="text-center py-6">
+                  <Ticket className="w-8 h-8 mx-auto text-[#9a9fc4]/40 mb-2" />
+                  <p className="text-sm text-[#9a9fc4]">You haven&apos;t purchased or claimed any tickets yet.</p>
+                  <p className="text-xs text-[#9a9fc4]/60 mt-1">
+                    Active QR passes and previous tickets from past shows appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#20205a]">
+                  {myTickets.slice(0, 6).map((t) => (
+                    <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[#f5f7ff] font-semibold truncate">{t.eventTitle}</p>
+                          <Badge
+                            variant="outline"
+                            className={
+                              t.status === "checked_in"
+                                ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10 text-[10px]"
+                                : t.isPastOrUsed
+                                ? "border-[#e845d6]/40 text-[#f0abfc] bg-[#e845d6]/10 text-[10px]"
+                                : "border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[10px]"
+                            }
+                          >
+                            {t.status === "checked_in"
+                              ? "Checked In"
+                              : t.orderStatus === "refunded" || t.status === "refunded"
+                              ? "Refunded"
+                              : t.isEventPast
+                              ? "Previous Ticket"
+                              : "Active Pass"}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-[#9a9fc4] mt-0.5">
+                          Ticket #{t.ticketNumber} &bull; {t.venueName} &bull;{" "}
+                          {new Date(t.eventDate).toLocaleDateString("en-US", {
+                            timeZone: "America/Chicago",
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}{" "}
+                          &bull; {t.unitPriceCents > 0 ? `$${(t.unitPriceCents / 100).toFixed(2)}` : "FREE"}
+                        </p>
+                      </div>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="border-[#20205a] bg-[#05052d] text-[#20efe0] hover:bg-[#20205a]/50 text-xs shrink-0"
+                      >
+                        <Link href={`/tickets/${t.qrToken}`}>
+                          <QrCode className="w-3.5 h-3.5 mr-1.5" />
+                          {t.isPastOrUsed ? "View Stub" : "View QR"}
+                        </Link>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </section>
 
         {/* ── SAVED ARTICLES ── */}
