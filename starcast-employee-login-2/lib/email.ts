@@ -370,4 +370,144 @@ export async function sendEventCancelledRefundEmail(payload: EventRefundEmailPay
   }
 }
 
+function normalizeBroadcastRecipients(rawEmails: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of rawEmails) {
+    const clean = (raw || "").trim().toLowerCase()
+    if (!clean || !clean.includes("@")) continue
+    if (
+      clean.endsWith("@print.starcast.online") ||
+      clean.endsWith("@door.starcast.online") ||
+      clean.endsWith(".staff@starcast.online")
+    ) {
+      continue
+    }
+    if (seen.has(clean)) continue
+    seen.add(clean)
+    result.push(clean)
+  }
+  return result
+}
+
+export interface MassNewTicketEmailPayload {
+  recipients: string[]
+  organizerName: string
+  eventTitle: string
+  venueName: string
+  venueAddress?: string | null
+  eventDate: Date | string
+  startTime?: string | null
+  priceCents: number
+  vipEnabled?: boolean
+  eventUrl: string
+}
+
+/** Mass-email registered StarCast members when a new ticketed event goes live */
+export async function sendMassNewTicketEmails(payload: MassNewTicketEmailPayload): Promise<void> {
+  const toList = normalizeBroadcastRecipients(payload.recipients)
+  if (toList.length === 0) return
+
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey || apiKey.startsWith("re_dummy")) {
+    console.log(`[EMAIL] Mass new-ticket notification (${toList.length} users): ${payload.eventTitle}`)
+    return
+  }
+
+  const formattedDate = new Date(payload.eventDate).toLocaleDateString("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  })
+
+  const priceDisplay =
+    payload.priceCents > 0 ? `$${(payload.priceCents / 100).toFixed(2)}` : "FREE"
+
+  const body = `
+    <p style="margin:0 0 14px 0;">New live event tickets just dropped on <strong>StarCast Online</strong>!</p>
+    <div style="padding:16px 18px;border-radius:10px;background:#081421;border:1px solid rgba(212,114,43,0.35);margin-bottom:18px;">
+      <p style="margin:0 0 4px 0;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:${BRAND_ORANGE};font-weight:bold;">${payload.organizerName}</p>
+      <p style="margin:0 0 10px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${payload.eventTitle}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Date:</strong> ${formattedDate} at ${payload.startTime || "8:00 PM"}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Venue:</strong> ${payload.venueName}${payload.venueAddress ? ` (${payload.venueAddress})` : ""}</p>
+      <p style="margin:0;font-size:13px;"><strong>Tickets:</strong> ${priceDisplay}${payload.vipEnabled ? " &bull; ★ VIP Table Passes Available" : ""}</p>
+    </div>
+    ${button(payload.eventUrl, "Get Tickets Now")}
+    <p style="margin:0;font-size:12px;color:#5c6b7a;">You&apos;re receiving this because you&apos;re a registered StarCast Online member.</p>
+  `
+
+  const subject = `New Tickets On Sale: ${payload.organizerName} — ${payload.eventTitle}`
+  const html = shell("New Event Tickets Available", body)
+
+  for (let i = 0; i < toList.length; i += 50) {
+    const chunk = toList.slice(i, i + 50)
+    try {
+      await resend.batch.send(
+        chunk.map((to) => ({
+          from: FROM,
+          to,
+          subject,
+          html,
+        }))
+      )
+    } catch (err) {
+      console.error("[EMAIL] Mass new-ticket batch send error:", err)
+    }
+  }
+}
+
+export interface MassNewArticleEmailPayload {
+  recipients: string[]
+  articleTitle: string
+  subtitle?: string | null
+  excerpt?: string | null
+  authorName: string
+  articleUrl: string
+}
+
+/** Mass-email registered StarCast members when a new article is published */
+export async function sendMassNewArticleEmails(payload: MassNewArticleEmailPayload): Promise<void> {
+  const toList = normalizeBroadcastRecipients(payload.recipients)
+  if (toList.length === 0) return
+
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey || apiKey.startsWith("re_dummy")) {
+    console.log(`[EMAIL] Mass new-article notification (${toList.length} users): ${payload.articleTitle}`)
+    return
+  }
+
+  const teaser = (payload.subtitle || payload.excerpt || "").trim().slice(0, 220)
+
+  const body = `
+    <p style="margin:0 0 14px 0;">A brand-new article by <strong>${payload.authorName}</strong> is now live on <strong>StarCast Online</strong>!</p>
+    <div style="padding:16px 18px;border-radius:10px;background:#081421;border:1px solid rgba(212,114,43,0.35);margin-bottom:18px;">
+      <p style="margin:0 0 8px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${payload.articleTitle}</p>
+      ${teaser ? `<p style="margin:0;font-size:14px;color:#BFA98E;line-height:1.5;">${teaser}</p>` : ""}
+    </div>
+    ${button(payload.articleUrl, "Read Full Article")}
+    <p style="margin:0;font-size:12px;color:#5c6b7a;">You&apos;re receiving this because you&apos;re a registered StarCast Online member.</p>
+  `
+
+  const subject = `New on StarCast: ${payload.articleTitle}`
+  const html = shell("New StarCast Article", body)
+
+  for (let i = 0; i < toList.length; i += 50) {
+    const chunk = toList.slice(i, i + 50)
+    try {
+      await resend.batch.send(
+        chunk.map((to) => ({
+          from: FROM,
+          to,
+          subject,
+          html,
+        }))
+      )
+    } catch (err) {
+      console.error("[EMAIL] Mass new-article batch send error:", err)
+    }
+  }
+}
+
 

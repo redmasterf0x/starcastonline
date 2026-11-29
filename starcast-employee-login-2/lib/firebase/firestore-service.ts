@@ -78,26 +78,52 @@ export async function saveInboundEmail(email: Omit<InboundEmailRecord, "id" | "c
 export async function getInboundEmails(limitCount: number = 50): Promise<InboundEmailRecord[]> {
   try {
     const db = getFirestoreDb();
-    const snapshot = await db.collection("inbound_emails")
+    const collection = db.collection("inbound_emails");
+    const snapshot = await collection
       .orderBy("createdAt", "desc")
       .limit(limitCount)
       .get();
 
-    return snapshot.docs.map(doc => {
+    const validRecords: InboundEmailRecord[] = [];
+    const junkRefs: FirebaseFirestore.DocumentReference[] = [];
+
+    for (const doc of snapshot.docs) {
       const data = doc.data();
-      return {
+      const rawText = typeof data.text === "string" ? data.text.trim() : "";
+      const rawHtml = typeof data.html === "string" ? data.html.trim() : "";
+      const rawFrom = typeof data.from === "string" ? data.from.trim() : "";
+
+      // Automatically purge corrupted "{}" probe records from Firestore
+      if (
+        (rawText === "{}" || rawText === "") &&
+        !rawHtml &&
+        (rawFrom === "Inquirer" || !rawFrom.includes("@"))
+      ) {
+        junkRefs.push(doc.ref);
+        continue;
+      }
+
+      validRecords.push({
         id: doc.id,
         resendEmailId: data.resendEmailId,
-        from: data.from || "Unknown Sender",
+        from: rawFrom || "Unknown Sender",
         to: data.to || "support@starcast.online",
         subject: data.subject || "(No Subject)",
-        text: data.text || "",
+        text: rawText === "{}" ? "" : data.text || "",
         html: data.html || "",
         status: data.status || "open",
         assignedTo: data.assignedTo,
-        createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : (data.createdAt || new Date().toISOString()),
-      };
-    });
+        createdAt: data.createdAt?.toDate
+          ? data.createdAt.toDate().toISOString()
+          : data.createdAt || new Date().toISOString(),
+      });
+    }
+
+    if (junkRefs.length > 0) {
+      Promise.all(junkRefs.map((ref) => ref.delete().catch(() => {}))).catch(() => {});
+    }
+
+    return validRecords;
   } catch (err) {
     console.warn("[Firestore] Error fetching inbound emails:", err);
     return [];

@@ -2,10 +2,11 @@
 
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { notifications, profiles } from "@/lib/db/schema"
+import { notifications, profiles, bandEvents, bands, articles } from "@/lib/db/schema"
 import { eq, and, desc, sql, count } from "drizzle-orm"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
+import { sendMassNewTicketEmails, sendMassNewArticleEmails } from "@/lib/email"
 
 async function getSessionUser() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -29,6 +30,8 @@ export type NotificationType =
   | "comment_star"
   | "mention"
   | "band_post"
+  | "new_ticket"
+  | "new_article"
 
 export type NotificationItem = {
   id: string
@@ -212,6 +215,189 @@ export async function deleteNotification(notificationId: string) {
     return { success: true }
   } catch (err) {
     console.error("deleteNotification error:", err)
+    return { success: false }
+  }
+}
+
+const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
+
+/**
+ * Mass-notify all registered StarCast users (in-app notifications + Resend email broadcast)
+ * when a new ticketed event is approved and goes live. Idempotent per eventId.
+ */
+export async function broadcastNewTicketNotification(eventId: string) {
+  try {
+    const existing = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.type, "new_ticket"), eq(notifications.postId, eventId)))
+      .limit(1)
+
+    if (existing.length > 0) {
+      return { success: true, skipped: true }
+    }
+
+    const [row] = await db
+      .select({
+        event: bandEvents,
+        bandName: bands.name,
+      })
+      .from(bandEvents)
+      .leftJoin(bands, eq(bands.id, bandEvents.bandId))
+      .where(eq(bandEvents.id, eventId))
+      .limit(1)
+
+    if (!row || (row.event.status !== "active" && row.event.status !== "sold_out")) {
+      return { success: false, skipped: true }
+    }
+
+    const allProfiles = await db
+      .select({
+        id: profiles.id,
+        userId: profiles.userId,
+        email: profiles.email,
+        isAdmin: profiles.isAdmin,
+      })
+      .from(profiles)
+
+    if (allProfiles.length === 0) {
+      return { success: true, notifiedCount: 0 }
+    }
+
+    const actorProfile =
+      allProfiles.find((p) => row.event.ownerUserId && p.userId === row.event.ownerUserId) ||
+      allProfiles.find((p) => p.isAdmin) ||
+      allProfiles[0]
+
+    const organizerName = row.bandName || row.event.organizerName || "Top City Tickets"
+    const formattedDate = new Date(row.event.eventDate).toLocaleDateString("en-US", {
+      timeZone: "America/Chicago",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    })
+    const priceLabel =
+      row.event.priceCents > 0 ? `$${(row.event.priceCents / 100).toFixed(2)}` : "FREE"
+    const encodedTitle = `${row.event.title}||/events/${row.event.id}||${organizerName}`
+    const snippet = `${formattedDate} at ${row.event.venueName} • ${priceLabel}${row.event.vipEnabled ? " • ★ VIP Available" : ""}`.slice(
+      0,
+      200
+    )
+
+    const values = allProfiles.map((p) => ({
+      recipientProfileId: p.id,
+      actorProfileId: actorProfile.id,
+      type: "new_ticket" as const,
+      postId: row.event.id,
+      postTitle: encodedTitle,
+      snippet,
+      isRead: false,
+    }))
+
+    for (let i = 0; i < values.length; i += 250) {
+      await db.insert(notifications).values(values.slice(i, i + 250))
+    }
+
+    // Fire branded email broadcast without blocking the admin response
+    sendMassNewTicketEmails({
+      recipients: allProfiles.map((p) => p.email),
+      organizerName,
+      eventTitle: row.event.title,
+      venueName: row.event.venueName,
+      venueAddress: row.event.venueAddress,
+      eventDate: row.event.eventDate,
+      startTime: row.event.startTime,
+      priceCents: row.event.priceCents,
+      vipEnabled: row.event.vipEnabled,
+      eventUrl: `${baseUrl}/events/${row.event.id}`,
+    }).catch((err) => console.error("sendMassNewTicketEmails background error:", err))
+
+    return { success: true, notifiedCount: values.length }
+  } catch (err) {
+    console.error("broadcastNewTicketNotification error:", err)
+    return { success: false }
+  }
+}
+
+/**
+ * Mass-notify all registered StarCast users (in-app notifications + Resend email broadcast)
+ * when a new article is published/approved. Idempotent per articleId.
+ */
+export async function broadcastNewArticleNotification(articleId: string) {
+  try {
+    const existing = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.type, "new_article"), eq(notifications.postId, articleId)))
+      .limit(1)
+
+    if (existing.length > 0) {
+      return { success: true, skipped: true }
+    }
+
+    const [art] = await db.select().from(articles).where(eq(articles.id, articleId)).limit(1)
+    if (!art || !art.approved) {
+      return { success: false, skipped: true }
+    }
+
+    const allProfiles = await db
+      .select({
+        id: profiles.id,
+        userId: profiles.userId,
+        email: profiles.email,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+        isAdmin: profiles.isAdmin,
+      })
+      .from(profiles)
+
+    if (allProfiles.length === 0) {
+      return { success: true, notifiedCount: 0 }
+    }
+
+    const authorProfile =
+      allProfiles.find((p) => art.authorId && p.id === art.authorId) ||
+      allProfiles.find((p) => p.userId === art.userId) ||
+      allProfiles.find((p) => p.isAdmin) ||
+      allProfiles[0]
+
+    const authorDisplayName =
+      `${authorProfile.firstName || ""} ${authorProfile.lastName || ""}`.trim() || "StarCast Editorial"
+
+    const articlePath = `/articles/${art.slug || art.id}`
+    const encodedTitle = `${art.title}||${articlePath}||${authorDisplayName}`
+    const rawPreview = (art.subtitle || art.excerpt || art.content || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 180)
+
+    const values = allProfiles.map((p) => ({
+      recipientProfileId: p.id,
+      actorProfileId: authorProfile.id,
+      type: "new_article" as const,
+      postId: art.id,
+      postTitle: encodedTitle,
+      snippet: rawPreview || null,
+      isRead: false,
+    }))
+
+    for (let i = 0; i < values.length; i += 250) {
+      await db.insert(notifications).values(values.slice(i, i + 250))
+    }
+
+    // Fire branded email broadcast without blocking the response
+    sendMassNewArticleEmails({
+      recipients: allProfiles.map((p) => p.email),
+      articleTitle: art.title,
+      subtitle: art.subtitle,
+      excerpt: art.excerpt || rawPreview,
+      authorName: authorDisplayName,
+      articleUrl: `${baseUrl}${articlePath}`,
+    }).catch((err) => console.error("sendMassNewArticleEmails background error:", err))
+
+    return { success: true, notifiedCount: values.length }
+  } catch (err) {
+    console.error("broadcastNewArticleNotification error:", err)
     return { success: false }
   }
 }

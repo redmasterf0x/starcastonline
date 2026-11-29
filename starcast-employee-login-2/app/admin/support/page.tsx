@@ -154,9 +154,14 @@ async function fetchAllInboundEmails(): Promise<DisplayEmail[]> {
       .limit(50)
 
     for (const row of dbRows) {
+      const rawText = (row.textBody || row.body || "").trim()
+      const rawHtml = (row.htmlBody || "").trim()
+      if ((rawText === "{}" || rawText === "") && !rawHtml && (row.fromEmail === "Inquirer" || !row.fromEmail?.includes("@"))) {
+        continue
+      }
       const key = row.resendId || row.id
       if (!emailMap.has(key)) {
-        const text = row.textBody || row.body || ""
+        const text = rawText === "{}" ? "" : row.textBody || row.body || ""
         const subj = row.subject || "Support Inquiry"
         const vCode = extractVerificationCode(subj, text)
 

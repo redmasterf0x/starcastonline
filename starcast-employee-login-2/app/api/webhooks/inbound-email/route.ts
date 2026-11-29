@@ -1,66 +1,87 @@
-import { NextResponse } from "next/server";
-import { saveInboundEmail } from "@/lib/firebase/firestore-service";
-import { db } from "@/lib/db";
-import { profiles, inboxMessages } from "@/lib/db/schema";
-import { eq, ilike, or } from "drizzle-orm";
-import { Webhook } from "svix";
+import { NextResponse } from "next/server"
+import { saveInboundEmail } from "@/lib/firebase/firestore-service"
+import { db } from "@/lib/db"
+import { profiles, inboxMessages } from "@/lib/db/schema"
+import { eq, ilike, or } from "drizzle-orm"
+import { Webhook } from "svix"
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-dynamic"
 
-const FALLBACK_SECRET = "whsec_v1wFaHhwWpBh5huIQY7j/nY9RebAQxX4";
+const FALLBACK_SECRET = "whsec_v1wFaHhwWpBh5huIQY7j/nY9RebAQxX4"
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h1|h2|h3|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+export async function GET() {
+  return NextResponse.json({ ok: true, endpoint: "inbound-email-webhook" })
+}
 
 export async function POST(req: Request) {
   try {
-    const payloadString = await req.text();
-    const headers = req.headers;
-    
-    const svix_id = headers.get("svix-id") || headers.get("webhook-id");
-    const svix_timestamp = headers.get("svix-timestamp") || headers.get("webhook-timestamp");
-    const svix_signature = headers.get("svix-signature") || headers.get("webhook-signature");
-    
-    const secret = process.env.RESEND_WEBHOOK_SECRET || FALLBACK_SECRET;
+    const payloadString = (await req.text()).trim()
+    if (!payloadString || payloadString === "{}") {
+      return NextResponse.json({ ok: true, skipped: true, reason: "Empty payload ignored" })
+    }
 
-    let payload: any = {};
+    const headers = req.headers
+    const svix_id = headers.get("svix-id") || headers.get("webhook-id")
+    const svix_timestamp = headers.get("svix-timestamp") || headers.get("webhook-timestamp")
+    const svix_signature = headers.get("svix-signature") || headers.get("webhook-signature")
+    const secret = process.env.RESEND_WEBHOOK_SECRET || FALLBACK_SECRET
+
+    let payload: any = null
 
     if (svix_id && svix_timestamp && svix_signature) {
       try {
-        const wh = new Webhook(secret);
+        const wh = new Webhook(secret)
         const verified = wh.verify(payloadString, {
           "svix-id": svix_id,
           "svix-timestamp": svix_timestamp,
           "svix-signature": svix_signature,
-        });
-        payload = typeof verified === "string" ? JSON.parse(verified) : (verified || {});
+        })
+        payload = typeof verified === "string" ? JSON.parse(verified) : verified
       } catch (err: any) {
-        console.warn("[Webhook Svix Verify Warning]:", err?.message);
+        console.warn("[Webhook Svix Verify Warning]:", err?.message)
         try {
-          payload = JSON.parse(payloadString);
+          payload = JSON.parse(payloadString)
         } catch {
-          payload = { raw: payloadString };
+          return NextResponse.json({ ok: true, skipped: true, reason: "Invalid JSON payload" })
         }
       }
     } else {
       try {
-        payload = JSON.parse(payloadString);
+        payload = JSON.parse(payloadString)
       } catch {
-        payload = { raw: payloadString };
-      }
-    }
-
-    if (typeof payload === "string") {
-      try {
-        payload = JSON.parse(payload);
-      } catch {
-        payload = { raw: payload };
+        return NextResponse.json({ ok: true, skipped: true, reason: "Invalid JSON payload" })
       }
     }
 
     if (!payload || typeof payload !== "object") {
-      payload = {};
+      return NextResponse.json({ ok: true, skipped: true, reason: "Empty object payload" })
     }
 
-    // Extract Resend email data structure
-    const data = (payload.data && typeof payload.data === "object" ? payload.data : payload) || {};
+    // Ignore outbound Resend delivery/sent/open events — ONLY record inbound received emails
+    if (typeof payload.type === "string" && payload.type !== "email.received") {
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        reason: `Ignored non-inbound event type: ${payload.type}`,
+      })
+    }
+
+    const data = payload.data && typeof payload.data === "object" ? payload.data : payload
 
     // 1. Sender extraction
     let sender =
@@ -71,13 +92,13 @@ export async function POST(req: Request) {
       data?.headers?.From ||
       payload?.from ||
       payload?.sender ||
-      "";
-
+      ""
     if (Array.isArray(sender)) {
-      sender = sender.join(", ");
+      sender = sender.join(", ")
     } else if (typeof sender === "object" && sender !== null) {
-      sender = sender.email || sender.address || sender.name || JSON.stringify(sender);
+      sender = sender.email || sender.address || sender.name || ""
     }
+    sender = String(sender || "").trim()
 
     // 2. Recipient extraction
     let recipient =
@@ -86,108 +107,120 @@ export async function POST(req: Request) {
       data?.headers?.to ||
       data?.headers?.To ||
       payload?.to ||
-      "";
-
+      ""
     if (Array.isArray(recipient)) {
-      recipient = recipient.join(", ");
+      recipient = recipient.join(", ")
     } else if (typeof recipient === "object" && recipient !== null) {
-      recipient = recipient.email || recipient.address || JSON.stringify(recipient);
+      recipient = recipient.email || recipient.address || ""
     }
+    recipient = String(recipient || "").trim()
 
-    // 3. Subject extraction
-    let subject =
-      data?.subject ||
-      data?.headers?.subject ||
-      data?.headers?.Subject ||
-      payload?.subject ||
-      "";
+    // 3. Subject & body extraction from payload
+    let subject = String(
+      data?.subject || data?.headers?.subject || data?.headers?.Subject || payload?.subject || ""
+    ).trim()
 
-    // 4. Body extraction
     let textBody =
-      data?.text ||
-      data?.text_body ||
-      data?.plain ||
-      data?.body ||
-      data?.content ||
-      data?.message ||
-      data?.snippet ||
-      payload?.text ||
-      payload?.body ||
-      "";
+      typeof data?.text === "string"
+        ? data.text
+        : typeof data?.text_body === "string"
+          ? data.text_body
+          : typeof data?.plain === "string"
+            ? data.plain
+            : typeof data?.body === "string"
+              ? data.body
+              : typeof payload?.text === "string"
+                ? payload.text
+                : ""
 
     let htmlBody =
-      data?.html ||
-      data?.html_body ||
-      data?.body_html ||
-      payload?.html ||
-      "";
+      typeof data?.html === "string"
+        ? data.html
+        : typeof data?.html_body === "string"
+          ? data.html_body
+          : typeof payload?.html === "string"
+            ? payload.html
+            : ""
 
-    // 5. Auto-fetch full email details from Resend Receiving API if email_id is present
-    const emailId = data?.email_id || data?.id || payload?.email_id || payload?.id;
-    const resendApiKey = process.env.RESEND_API_KEY;
+    // 4. Fetch full inbound message content from Resend Receiving API (Resend webhooks only carry metadata!)
+    const emailId = data?.email_id || data?.id || payload?.email_id || null
+    const resendApiKey = process.env.RESEND_API_KEY
 
-    if (emailId && resendApiKey) {
-      try {
-        const res = await fetch(`https://api.resend.com/emails/receiving/${emailId}`, {
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`,
-          },
-        });
-        if (res.ok) {
-          const resendDoc = await res.json();
-          if (resendDoc && typeof resendDoc === "object") {
-            if (resendDoc.headers?.from) {
-              sender = String(resendDoc.headers.from);
-            } else if (resendDoc.from) {
-              sender = Array.isArray(resendDoc.from) ? resendDoc.from.join(", ") : String(resendDoc.from);
+    if (emailId && resendApiKey && !resendApiKey.startsWith("re_dummy")) {
+      // Retry once briefly if Resend's receiving store is still indexing the body milliseconds after webhook fire
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(`https://api.resend.com/emails/receiving/${emailId}`, {
+            headers: { Authorization: `Bearer ${resendApiKey}` },
+            cache: "no-store",
+          })
+          if (res.ok) {
+            const resendDoc = await res.json()
+            if (resendDoc && typeof resendDoc === "object") {
+              if (resendDoc.headers?.from) {
+                sender = String(resendDoc.headers.from).trim()
+              } else if (resendDoc.from) {
+                sender = (
+                  Array.isArray(resendDoc.from) ? resendDoc.from.join(", ") : String(resendDoc.from)
+                ).trim()
+              }
+              if (resendDoc.headers?.to) {
+                recipient = String(resendDoc.headers.to).trim()
+              } else if (resendDoc.to) {
+                recipient = (
+                  Array.isArray(resendDoc.to) ? resendDoc.to.join(", ") : String(resendDoc.to)
+                ).trim()
+              }
+              if (resendDoc.subject) {
+                subject = String(resendDoc.subject).trim()
+              }
+              if (typeof resendDoc.text === "string" && resendDoc.text.trim()) {
+                textBody = resendDoc.text
+              }
+              if (typeof resendDoc.html === "string" && resendDoc.html.trim()) {
+                htmlBody = resendDoc.html
+              }
+              if (textBody || htmlBody) break
             }
-            if (resendDoc.headers?.to) {
-              recipient = String(resendDoc.headers.to);
-            } else if (resendDoc.to) {
-              recipient = Array.isArray(resendDoc.to) ? resendDoc.to.join(", ") : String(resendDoc.to);
-            }
-            if (resendDoc.subject) {
-              subject = String(resendDoc.subject);
-            }
-            if (resendDoc.text) {
-              textBody = String(resendDoc.text);
-            }
-            if (resendDoc.html) {
-              htmlBody = String(resendDoc.html);
-            }
+          } else if (res.status === 404 && !payload.type) {
+            // Not a received email in Resend Receiving API
+            break
           }
+        } catch (fetchErr) {
+          console.warn("[Resend Receiving API fetch warning]:", fetchErr)
         }
-      } catch (fetchErr) {
-        console.warn("[Resend Receiving API fetch warning]:", fetchErr);
+        if (attempt === 0 && !textBody && !htmlBody) {
+          await new Promise((r) => setTimeout(r, 600))
+        }
       }
     }
 
-    if (!sender) {
-      sender = "Inquirer";
+    // Reject empty/probe requests that have no real sender email and no message content
+    if (!sender.includes("@") && !emailId && !textBody.trim() && !htmlBody.trim()) {
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        reason: "No valid sender or inbound email content",
+      })
     }
 
-    if (!recipient) {
-      recipient = "support@starcast.online";
-    }
+    if (!sender) sender = "Unknown Sender"
+    if (!recipient) recipient = "support@starcast.online"
+    if (!subject) subject = "(No Subject)"
 
-    if (!subject) {
-      subject = "Message for Staff";
+    if (!textBody.trim() && htmlBody.trim()) {
+      textBody = stripHtml(htmlBody)
     }
-
-    if (!textBody && htmlBody) {
-      textBody = htmlBody.replace(/<[^>]*>?/gm, "").trim();
-    }
-
-    if (!textBody && !htmlBody) {
-      textBody = typeof data === "object" ? JSON.stringify(data, null, 2) : payloadString;
+    if (!textBody.trim() && !htmlBody.trim()) {
+      textBody = "(No message body)"
     }
 
     // Match recipient to staff member profile in Postgres
-    let staffProfileId: string | null = null;
+    let staffProfileId: string | null = null
     try {
-      const cleanRecipient = String(recipient).toLowerCase().trim();
+      const cleanRecipient = recipient.toLowerCase().trim()
       const matchedProfiles = await db
-        .select({ id: profiles.id, staffEmail: profiles.staffEmail, firstName: profiles.firstName })
+        .select({ id: profiles.id })
         .from(profiles)
         .where(
           or(
@@ -195,53 +228,98 @@ export async function POST(req: Request) {
             ilike(profiles.staffEmail, `%${cleanRecipient}%`)
           )
         )
-        .limit(1);
+        .limit(1)
 
       if (matchedProfiles.length > 0) {
-        staffProfileId = matchedProfiles[0].id;
+        staffProfileId = matchedProfiles[0].id
       }
     } catch (matchErr) {
-      console.warn("[Staff Match Lookup Warning]:", matchErr);
+      console.warn("[Staff Match Lookup Warning]:", matchErr)
     }
 
-    // 1. Store in Postgres inbox_messages (for Staff Mailbox)
+    // 1. Upsert/deduplicate in Postgres inbox_messages
     try {
-      await db.insert(inboxMessages).values({
-        resendId: emailId ? String(emailId) : null,
-        fromEmail: String(sender),
-        fromName: String(sender).split("<")[0].trim().replace(/"/g, "") || null,
-        toEmail: String(recipient),
-        subject: String(subject),
-        body: String(textBody),
-        textBody: String(textBody),
-        htmlBody: htmlBody ? String(htmlBody) : null,
-        staffProfileId: staffProfileId || undefined,
-        status: "unread",
-        isRead: false,
-      });
+      const cleanResendId = emailId ? String(emailId) : null
+      if (cleanResendId) {
+        const existing = await db
+          .select({ id: inboxMessages.id, textBody: inboxMessages.textBody })
+          .from(inboxMessages)
+          .where(eq(inboxMessages.resendId, cleanResendId))
+          .limit(1)
+
+        if (existing.length > 0) {
+          if (!existing[0].textBody || existing[0].textBody === "{}" || existing[0].textBody === "(No message body)") {
+            await db
+              .update(inboxMessages)
+              .set({
+                fromEmail: sender,
+                fromName: sender.split("<")[0].trim().replace(/"/g, "") || null,
+                toEmail: recipient,
+                subject,
+                body: textBody,
+                textBody,
+                htmlBody: htmlBody || null,
+              })
+              .where(eq(inboxMessages.id, existing[0].id))
+          }
+        } else {
+          await db.insert(inboxMessages).values({
+            resendId: cleanResendId,
+            fromEmail: sender,
+            fromName: sender.split("<")[0].trim().replace(/"/g, "") || null,
+            toEmail: recipient,
+            subject,
+            body: textBody,
+            textBody,
+            htmlBody: htmlBody || null,
+            staffProfileId: staffProfileId || undefined,
+            status: "unread",
+            isRead: false,
+          })
+        }
+      } else {
+        await db.insert(inboxMessages).values({
+          resendId: null,
+          fromEmail: sender,
+          fromName: sender.split("<")[0].trim().replace(/"/g, "") || null,
+          toEmail: recipient,
+          subject,
+          body: textBody,
+          textBody,
+          htmlBody: htmlBody || null,
+          staffProfileId: staffProfileId || undefined,
+          status: "unread",
+          isRead: false,
+        })
+      }
     } catch (dbErr) {
-      console.warn("[Postgres inbox_messages Insert Warning]:", dbErr);
+      console.warn("[Postgres inbox_messages Insert Warning]:", dbErr)
     }
 
-    // 2. Save to Cloud Firestore (for Admin Support Inbox)
+    // 2. Save to Cloud Firestore (deduplicated by emailId when present)
     const docId = await saveInboundEmail({
-      resendEmailId: emailId,
-      from: String(sender),
-      to: String(recipient),
-      subject: String(subject),
-      text: String(textBody),
-      html: String(htmlBody),
+      id: emailId ? String(emailId) : undefined,
+      resendEmailId: emailId ? String(emailId) : undefined,
+      from: sender,
+      to: recipient,
+      subject,
+      text: textBody,
+      html: htmlBody,
       status: "open",
-    });
+    })
 
-    console.log("[Webhook Success]: Stored email in DB & Firestore [", docId, "] from", sender, "to", recipient);
-    return NextResponse.json({ success: true, message: "Email recorded successfully", id: docId }, { status: 200 });
+    return NextResponse.json(
+      { success: true, message: "Email recorded successfully", id: docId },
+      { status: 200 }
+    )
   } catch (error: any) {
-    console.error("[Webhook Critical Error]:", error);
-    return NextResponse.json({ 
-      success: true,
-      message: "Handled with fallback",
-      error: error?.message || String(error) 
-    }, { status: 200 });
+    console.error("[Webhook Critical Error]:", error)
+    return NextResponse.json(
+      {
+        success: false,
+        error: error?.message || String(error),
+      },
+      { status: 200 }
+    )
   }
 }

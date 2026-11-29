@@ -31,6 +31,8 @@ import {
   Radio,
   Music,
   Share2,
+  Ticket,
+  FileText,
 } from "lucide-react"
 import { BandShareModal } from "@/components/bands/band-share-modal"
 
@@ -159,7 +161,7 @@ export function NotificationFeed() {
               )}
             </h2>
             <p className="text-xs text-[#9a9fc4]">
-              Updates on likes, replies, friend requests, and community discussions
+              New tickets, published articles, likes, replies, and community updates
             </p>
           </div>
         </div>
@@ -258,7 +260,11 @@ export function NotificationFeed() {
 
                     {/* Type Icon Pin */}
                     <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-[#0c0c3f] border border-[#20205a]">
-                      {n.type === "mention" ? (
+                      {n.type === "new_ticket" ? (
+                        <Ticket className="w-3 h-3 text-[#ffd166]" />
+                      ) : n.type === "new_article" ? (
+                        <FileText className="w-3 h-3 text-[#ea6f2a]" />
+                      ) : n.type === "mention" ? (
                         <AtSign className="w-3 h-3 text-[#20efe0]" />
                       ) : n.type === "band_post" ? (
                         <Radio className="w-3 h-3 text-[#ea6f2a]" />
@@ -277,20 +283,41 @@ export function NotificationFeed() {
                   {/* Content */}
                   {(() => {
                     const isBandPost = n.type === "band_post"
-                    const [bandTitle, bandSlug] = n.postTitle
-                      ? n.postTitle.includes("||")
-                        ? n.postTitle.split("||")
-                        : [n.postTitle, ""]
-                      : ["Artist / Band Page", ""]
+                    const isNewTicket = n.type === "new_ticket"
+                    const isNewArticle = n.type === "new_article"
+                    const parts = n.postTitle ? n.postTitle.split("||") : []
+                    const primaryTitle = parts[0] || (isBandPost ? "Artist / Band Page" : "")
+                    const targetPath = parts[1] || ""
+                    const secondaryLabel = parts[2] || ""
 
                     return (
                       <div className="flex-1 min-w-0 text-xs space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[#f5f7ff]">
-                            {isBandPost ? (
+                            {isNewTicket ? (
+                              <span>
+                                <Badge className="bg-[#ffd166]/20 text-[#ffd166] border border-[#ffd166]/45 text-[10px] mr-1.5 font-extrabold">
+                                  NEW TICKET
+                                </Badge>
+                                <strong className="font-bold text-[#20efe0]">
+                                  {secondaryLabel || "Top City Tickets"}
+                                </strong>{" "}
+                                <span className="text-[#dbe0fb]">just put tickets on sale:</span>
+                              </span>
+                            ) : isNewArticle ? (
+                              <span>
+                                <Badge className="bg-[#ea6f2a]/20 text-[#ea6f2a] border border-[#ea6f2a]/45 text-[10px] mr-1.5 font-extrabold">
+                                  NEW ARTICLE
+                                </Badge>
+                                <strong className="font-bold text-[#ffd166]">
+                                  {secondaryLabel || actorName}
+                                </strong>{" "}
+                                <span className="text-[#dbe0fb]">published a new article:</span>
+                              </span>
+                            ) : isBandPost ? (
                               <span>
                                 <strong className="font-bold text-[#ea6f2a] hover:underline cursor-pointer">
-                                  {bandTitle}
+                                  {primaryTitle}
                                 </strong>{" "}
                                 <span className="text-[#dbe0fb]">dropped a new backstage post:</span>
                               </span>
@@ -333,7 +360,11 @@ export function NotificationFeed() {
                         {isBandPost ? (
                           <p className="font-bold text-[#20efe0] flex items-center gap-1 text-[11px]">
                             <Music className="w-3 h-3 text-[#ffd166]" />
-                            {bandTitle}
+                            {primaryTitle}
+                          </p>
+                        ) : isNewTicket || isNewArticle ? (
+                          <p className="font-extrabold text-white text-sm truncate">
+                            {primaryTitle}
                           </p>
                         ) : n.postTitle ? (
                           <p className="font-medium text-[#20efe0] truncate">
@@ -343,7 +374,7 @@ export function NotificationFeed() {
 
                         {n.snippet && (
                           <p className="text-[#9a9fc4] italic line-clamp-1 bg-[#05052d]/60 px-2 py-0.5 rounded border border-[#20205a]/30 text-[11px]">
-                            "{n.snippet}"
+                            {isNewTicket || isNewArticle ? n.snippet : `"${n.snippet}"`}
                           </p>
                         )}
 
@@ -376,11 +407,59 @@ export function NotificationFeed() {
                           </div>
                         )}
 
-                        {/* Band post quick links with Share choice */}
-                        {isBandPost ? (
+                        {/* Quick links for New Ticket, New Article, Band Post, or Community Post */}
+                        {isNewTicket ? (
                           <div className="pt-1 flex items-center gap-2 flex-wrap">
                             <Link
-                              href={bandSlug ? `/bands/${bandSlug}` : "/community"}
+                              href={targetPath || "/tickets"}
+                              className="text-[11px] text-[#05051f] inline-flex items-center gap-1 font-extrabold bg-[#ffd166] hover:bg-[#f5c242] px-2.5 py-1 rounded-lg transition-colors"
+                            >
+                              <Ticket className="w-3 h-3" /> Get Tickets <ExternalLink className="w-2.5 h-2.5" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                const origin = typeof window !== "undefined" ? window.location.origin : "https://starcast.online"
+                                setShareItem({
+                                  title: primaryTitle || "New Event Tickets",
+                                  subtitle: n.snippet || undefined,
+                                  url: `${origin}${targetPath || "/tickets"}`,
+                                })
+                              }}
+                              className="text-[11px] text-[#dbe0fb] hover:text-white inline-flex items-center gap-1 font-semibold bg-[#20205a]/40 hover:bg-[#20205a]/70 px-2.5 py-1 rounded-lg border border-[#20205a]/50 transition-colors"
+                            >
+                              <Share2 className="w-3 h-3 text-[#ffd166]" /> Share
+                            </button>
+                          </div>
+                        ) : isNewArticle ? (
+                          <div className="pt-1 flex items-center gap-2 flex-wrap">
+                            <Link
+                              href={targetPath || "/articles"}
+                              className="text-[11px] text-white inline-flex items-center gap-1 font-extrabold bg-[#ea6f2a] hover:bg-[#bc3f00] px-2.5 py-1 rounded-lg transition-colors"
+                            >
+                              <FileText className="w-3 h-3" /> Read Article <ExternalLink className="w-2.5 h-2.5" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                const origin = typeof window !== "undefined" ? window.location.origin : "https://starcast.online"
+                                setShareItem({
+                                  title: primaryTitle || "New StarCast Article",
+                                  subtitle: n.snippet || undefined,
+                                  url: `${origin}${targetPath || "/articles"}`,
+                                })
+                              }}
+                              className="text-[11px] text-[#dbe0fb] hover:text-white inline-flex items-center gap-1 font-semibold bg-[#20205a]/40 hover:bg-[#20205a]/70 px-2.5 py-1 rounded-lg border border-[#20205a]/50 transition-colors"
+                            >
+                              <Share2 className="w-3 h-3 text-[#ffd166]" /> Share
+                            </button>
+                          </div>
+                        ) : isBandPost ? (
+                          <div className="pt-1 flex items-center gap-2 flex-wrap">
+                            <Link
+                              href={targetPath ? `/bands/${targetPath}` : "/community"}
                               className="text-[11px] text-[#20efe0] hover:text-white inline-flex items-center gap-1 font-semibold bg-[#20efe0]/10 hover:bg-[#20efe0]/20 px-2.5 py-1 rounded-lg border border-[#20efe0]/30 transition-colors"
                             >
                               <Radio className="w-3 h-3 text-[#38ef7d]" /> Visit Page <ExternalLink className="w-2.5 h-2.5" />
@@ -390,10 +469,10 @@ export function NotificationFeed() {
                               onClick={(e) => {
                                 e.stopPropagation()
                                 const url = typeof window !== "undefined"
-                                  ? `${window.location.origin}/bands/${bandSlug || ""}`
-                                  : `https://starcast.online/bands/${bandSlug || ""}`
+                                  ? `${window.location.origin}/bands/${targetPath || ""}`
+                                  : `https://starcast.online/bands/${targetPath || ""}`
                                 setShareItem({
-                                  title: bandTitle || "StarCast Music Page",
+                                  title: primaryTitle || "StarCast Music Page",
                                   subtitle: n.snippet || undefined,
                                   url,
                                 })

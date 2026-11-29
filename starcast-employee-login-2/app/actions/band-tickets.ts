@@ -7,6 +7,7 @@ import { eq, and, desc, gte, sql, asc, ilike, inArray, or } from "drizzle-orm"
 import { requireViewer, requireStaff, requireAdmin } from "@/lib/permissions"
 import { revalidatePath } from "next/cache"
 import { sendEventCancelledRefundEmail } from "@/lib/email"
+import { broadcastNewTicketNotification } from "@/app/actions/notifications"
 import { resolveSellerStripeStatusForUser, type SellerStripeStatus } from "@/app/actions/seller-stripe-connect"
 import crypto from "crypto"
 
@@ -2446,7 +2447,13 @@ export async function adminReviewTicketEvent(eventId: string, approve: boolean) 
       .where(eq(bandEvents.id, eventId))
       .returning()
 
+    // Mass-notify all StarCast users when a new ticketed event is approved and goes live
+    if (approve && (nextStatus === "active" || nextStatus === "sold_out")) {
+      await broadcastNewTicketNotification(eventId)
+    }
+
     revalidatePath("/admin")
+    revalidatePath("/dashboard")
     revalidatePath("/tickets")
     revalidatePath("/tickets/seller-central")
     revalidatePath("/portal")

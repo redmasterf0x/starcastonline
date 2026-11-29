@@ -115,13 +115,104 @@ async function getStaffViewer() {
  * Get all messages in the authenticated staff / production member's official inbox & sent box.
  */
 export async function getStaffMailbox(): Promise<StaffMailboxData> {
-  const { profile, staffEmail } = await getStaffViewer()
+  const { profile, perms, staffEmail } = await getStaffViewer()
+
+  // Opportunistically sync latest received emails from Resend Receiving API
+  const resendApiKey = process.env.RESEND_API_KEY
+  if (resendApiKey && !resendApiKey.startsWith("re_dummy")) {
+    try {
+      const res = await fetch("https://api.resend.com/emails/receiving", {
+        headers: { Authorization: `Bearer ${resendApiKey}` },
+        cache: "no-store",
+      })
+      if (res.ok) {
+        const list = await res.json()
+        const items: any[] = Array.isArray(list?.data) ? list.data.slice(0, 15) : []
+        for (const item of items) {
+          if (!item?.id) continue
+          const existing = await db
+            .select({ id: inboxMessages.id, textBody: inboxMessages.textBody })
+            .from(inboxMessages)
+            .where(eq(inboxMessages.resendId, String(item.id)))
+            .limit(1)
+
+          if (existing.length > 0 && existing[0].textBody && existing[0].textBody.trim() !== "{}") {
+            continue
+          }
+
+          const detailRes = await fetch(`https://api.resend.com/emails/receiving/${item.id}`, {
+            headers: { Authorization: `Bearer ${resendApiKey}` },
+            cache: "no-store",
+          })
+          if (!detailRes.ok) continue
+          const detail = await detailRes.json()
+          const sender = String(
+            detail.headers?.from ||
+              (Array.isArray(detail.from) ? detail.from.join(", ") : detail.from) ||
+              (Array.isArray(item.from) ? item.from.join(", ") : item.from) ||
+              "Unknown Sender"
+          ).trim()
+          const recipient = String(
+            detail.headers?.to ||
+              (Array.isArray(detail.to) ? detail.to.join(", ") : detail.to) ||
+              (Array.isArray(item.to) ? item.to.join(", ") : item.to) ||
+              "support@starcast.online"
+          ).trim()
+          const subject = String(detail.subject || item.subject || "(No Subject)").trim()
+          const htmlBody = typeof detail.html === "string" ? detail.html : ""
+          const textBody =
+            typeof detail.text === "string" && detail.text.trim()
+              ? detail.text
+              : htmlBody
+                ? stripHtmlToText(htmlBody)
+                : "(No message body)"
+
+          if (existing.length > 0) {
+            await db
+              .update(inboxMessages)
+              .set({
+                fromEmail: sender,
+                toEmail: recipient,
+                subject,
+                body: textBody,
+                textBody,
+                htmlBody: htmlBody || null,
+              })
+              .where(eq(inboxMessages.id, existing[0].id))
+          } else {
+            await db.insert(inboxMessages).values({
+              resendId: String(item.id),
+              fromEmail: sender,
+              fromName: sender.split("<")[0].trim().replace(/"/g, "") || null,
+              toEmail: recipient,
+              subject,
+              body: textBody,
+              textBody,
+              htmlBody: htmlBody || null,
+              status: "unread",
+              isRead: false,
+              createdAt: item.created_at ? new Date(item.created_at) : new Date(),
+            })
+          }
+        }
+      }
+    } catch {
+      // Non-fatal background sync
+    }
+  }
 
   const conditions = [
     eq(inboxMessages.staffProfileId, profile.id),
     ilike(inboxMessages.toEmail, `%${staffEmail}%`),
     ilike(inboxMessages.fromEmail, `%${staffEmail}%`),
   ]
+
+  if (perms.isAdmin) {
+    conditions.push(ilike(inboxMessages.toEmail, `%support@starcast.online%`))
+    conditions.push(ilike(inboxMessages.toEmail, `%staff@starcast.online%`))
+    conditions.push(ilike(inboxMessages.toEmail, `%contact@starcast.online%`))
+    conditions.push(ilike(inboxMessages.toEmail, `%info@starcast.online%`))
+  }
 
   if (profile.firstName) {
     const handle = profile.firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, "")
@@ -137,7 +228,16 @@ export async function getStaffMailbox(): Promise<StaffMailboxData> {
     .where(or(...conditions))
     .orderBy(desc(inboxMessages.createdAt))
 
-  const messages: StaffInboxMessageItem[] = rows.map((m) => {
+  const cleanRows = rows.filter((m) => {
+    const tb = (m.textBody || m.body || "").trim()
+    const hb = (m.htmlBody || "").trim()
+    if ((tb === "{}" || tb === "") && !hb && m.fromEmail === "Inquirer") {
+      return false
+    }
+    return true
+  })
+
+  const messages: StaffInboxMessageItem[] = cleanRows.map((m) => {
     const isOutbound =
       m.status === "sent" ||
       (m.fromEmail?.toLowerCase().includes(staffEmail) ?? false)

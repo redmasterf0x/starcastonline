@@ -6,6 +6,7 @@ import { articles, profiles, articleLikes, savedArticles } from "@/lib/db/schema
 import { and, desc, eq, count } from "drizzle-orm"
 import { headers } from "next/headers"
 import { assertSocialAllowed } from "@/lib/permissions"
+import { broadcastNewArticleNotification } from "@/app/actions/notifications"
 
 async function getSessionUser() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -158,6 +159,10 @@ export async function createArticle(input: {
     slug: articles.slug,
     approved: articles.approved,
   })
+
+  if (inserted[0]?.approved && inserted[0]?.id) {
+    await broadcastNewArticleNotification(inserted[0].id)
+  }
 
   return inserted[0]
 }

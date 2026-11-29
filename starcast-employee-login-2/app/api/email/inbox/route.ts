@@ -84,6 +84,11 @@ export async function GET() {
         .limit(50)
 
       for (const e of dbEmails) {
+        const rawText = (e.textBody || e.body || "").trim()
+        const rawHtml = (e.htmlBody || "").trim()
+        if ((rawText === "{}" || rawText === "") && !rawHtml && (e.fromEmail === "Inquirer" || !e.fromEmail?.includes("@"))) {
+          continue
+        }
         const key = e.resendId || e.id
         if (!emailMap.has(key)) {
           emailMap.set(key, {

@@ -10,6 +10,7 @@ import {
   User,
   LogOut,
   LogIn,
+  Bell,
 } from "lucide-react"
 import { brandAssets } from "@/lib/brand-assets"
 import { authClient } from "@/lib/auth-client"
@@ -218,6 +219,18 @@ export function ResponsiveHeader({
           <div className="hidden lg:flex items-center gap-3">
             {loggedIn ? (
               <div className="flex items-center gap-2.5">
+                <Link
+                  href="/dashboard"
+                  title="Notifications & Dashboard"
+                  className="relative inline-flex items-center justify-center h-9 px-2.5 rounded-full border border-white/25 bg-[#05052d]/60 text-white hover:bg-[#05052d] transition-colors"
+                >
+                  <Bell className="w-4 h-4 text-[#ffd166]" />
+                  {unreadNotifs > 0 && (
+                    <span className="ml-1.5 min-w-4 h-4 px-1 rounded-full bg-[#ea6f2a] text-white text-[10px] font-extrabold flex items-center justify-center">
+                      {unreadNotifs > 99 ? "99+" : unreadNotifs}
+                    </span>
+                  )}
+                </Link>
                 <Button
                   onClick={handleSignOut}
                   variant="outline"

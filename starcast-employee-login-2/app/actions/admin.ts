@@ -15,6 +15,7 @@ import {
 import { eq, desc, asc, and, inArray } from "drizzle-orm"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
+import { broadcastNewArticleNotification } from "@/app/actions/notifications"
 
 async function requireAdmin() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -325,6 +326,7 @@ export async function adminListApprovedArticles() {
 export async function adminApproveArticle(articleId: string) {
   await requireAdmin()
   await db.update(articles).set({ approved: true, approvedAt: new Date() }).where(eq(articles.id, articleId))
+  await broadcastNewArticleNotification(articleId)
   return { success: true }
 }
 
