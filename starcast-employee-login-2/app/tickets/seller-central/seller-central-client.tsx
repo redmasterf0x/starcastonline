@@ -184,7 +184,7 @@ export function SellerCentralClient({
   })
 
   const isStripeActive = stripeStatus.status === "active"
-  const canCreateEvents = isStripeActive || isAdmin
+  const canCreateEvents = isStripeActive
 
   async function handleSubmitSellerApplication(e: React.FormEvent) {
     e.preventDefault()
@@ -660,7 +660,7 @@ export function SellerCentralClient({
                 className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-extrabold rounded-xl h-10 px-4 text-xs shadow-md"
               >
                 <Plus className="w-4 h-4 mr-1.5" />
-                Create Event / Sell Tickets
+                Request Ticket / Create Event
               </Button>
             ) : (
               <Button
@@ -801,19 +801,13 @@ export function SellerCentralClient({
                   Admin: Approve &amp; Open Sales Now
                 </Button>
               )}
-              {createdPhysicalCount > 0 && (
-                <Button asChild size="sm" className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-extrabold rounded-lg h-8 text-xs">
-                  <Link href={`/portal/events/${createdEventId}/print`}>
-                    <Printer className="w-3.5 h-3.5 mr-1.5" />
-                    Print {createdPhysicalCount} Physical Ticket{createdPhysicalCount === 1 ? "" : "s"}
-                  </Link>
-                </Button>
+              {createdPhysicalCount > 0 && isAdmin && (
+                <span className="text-[11px] text-[#ffd166]">
+                  ({createdPhysicalCount} physical ticket{createdPhysicalCount === 1 ? "" : "s"} will unlock once approved)
+                </span>
               )}
               <Button asChild size="sm" className="bg-[#20efe0] text-[#05051f] font-bold rounded-lg h-8 text-xs">
                 <Link href={`/events/${createdEventId}`}>Preview Event Page</Link>
-              </Button>
-              <Button asChild size="sm" variant="outline" className="border-amber-500/40 text-amber-200 rounded-lg h-8 text-xs">
-                <Link href={`/portal/events/${createdEventId}`}>Open Door Scanner</Link>
               </Button>
             </div>
           </div>
@@ -999,28 +993,38 @@ export function SellerCentralClient({
                           Approve
                         </Button>
                       )}
-                      <Button
-                        asChild
-                        size="sm"
-                        className="bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold rounded-xl h-8 px-3 text-xs flex-1"
-                      >
-                        <Link href={`/portal/events/${ev.id}`}>
-                          <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                          Scan &amp; Cash Sales
-                        </Link>
-                      </Button>
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="outline"
-                        className="border-[#20205a] bg-[#05052d] text-[#ffd166] hover:bg-[#20205a]/60 rounded-xl h-8 px-3 text-xs"
-                        title="Generate & print physical pre-sale QR tickets"
-                      >
-                        <Link href={`/portal/events/${ev.id}/print`}>
-                          <Printer className="w-3.5 h-3.5 mr-1.5" />
-                          Print
-                        </Link>
-                      </Button>
+                      {ev.status === "active" || ev.status === "sold_out" ? (
+                        <>
+                          <Button
+                            asChild
+                            size="sm"
+                            className="bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold rounded-xl h-8 px-3 text-xs flex-1"
+                          >
+                            <Link href={`/portal/events/${ev.id}`}>
+                              <QrCode className="w-3.5 h-3.5 mr-1.5" />
+                              Scan &amp; Cash Sales
+                            </Link>
+                          </Button>
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="border-[#20205a] bg-[#05052d] text-[#ffd166] hover:bg-[#20205a]/60 rounded-xl h-8 px-3 text-xs"
+                            title="Generate & print physical pre-sale QR tickets"
+                          >
+                            <Link href={`/portal/events/${ev.id}/print`}>
+                              <Printer className="w-3.5 h-3.5 mr-1.5" />
+                              Print
+                            </Link>
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-amber-300/90 font-semibold flex-1">
+                          {ev.status === "pending_approval"
+                            ? "Scanner & tickets unlock after Admin approval"
+                            : "Tickets inactive"}
+                        </span>
+                      )}
                       <Button
                         asChild
                         size="sm"
@@ -1032,21 +1036,23 @@ export function SellerCentralClient({
                           Ticket Page
                         </Link>
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={deletingId === ev.id}
-                        onClick={() => handleDeleteEvent(ev, sold)}
-                        className="border-red-500/40 bg-red-950/30 text-red-300 hover:bg-red-950/60 hover:text-red-200 rounded-xl h-8 px-2.5 text-xs"
-                        title={sold > 0 ? "Delete event & refund all ticket buyers" : "Delete event"}
-                      >
-                        {deletingId === ev.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </Button>
+                      {(ev.escrowStatus !== "released" || isAdmin) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={deletingId === ev.id}
+                          onClick={() => handleDeleteEvent(ev, sold)}
+                          className="border-red-500/40 bg-red-950/30 text-red-300 hover:bg-red-950/60 hover:text-red-200 rounded-xl h-8 px-2.5 text-xs"
+                          title={sold > 0 ? "Delete event & refund all ticket buyers" : "Delete event"}
+                        >
+                          {deletingId === ev.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 )
@@ -1181,10 +1187,10 @@ export function SellerCentralClient({
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center gap-2">
               <Ticket className="w-5 h-5 text-[#ea6f2a]" />
-              Create Event &amp; Sell Tickets
+              Request Ticketed Event
             </DialogTitle>
             <DialogDescription className="text-[#9a9fc4]">
-              Create a dedicated public ticket page with QR passes directly from Ticket Seller Central.
+              Submit your event &amp; ticket details for StarCast Admin approval. Once approved, your ticket page goes live on Top City Tickets.
             </DialogDescription>
           </DialogHeader>
 
@@ -1708,7 +1714,7 @@ export function SellerCentralClient({
                 className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold"
               >
                 {creating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
-                Post {form.totalInventory} GA{form.vipEnabled ? ` + ${form.vipTotalInventory} VIP` : ""} Tickets
+                Submit {form.totalInventory} GA{form.vipEnabled ? ` + ${form.vipTotalInventory} VIP` : ""} Ticket Request
               </Button>
             </DialogFooter>
           </form>

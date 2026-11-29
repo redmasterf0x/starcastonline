@@ -61,6 +61,7 @@ export default async function PrintEventTicketsPage({
         totalInventory: data.event.totalInventory,
         remainingInventory: data.event.remainingInventory,
         ageRestriction: data.event.ageRestriction,
+        status: data.event.status,
       }}
       organizerName={data.organizerName || "StarCast Event"}
       tickets={ticketsWithQr}

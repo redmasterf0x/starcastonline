@@ -154,12 +154,20 @@ export function TicketClient({
 
         {/* Action Toolbar (Screen only) */}
         <div className="w-full max-w-2xl mb-6 flex items-center justify-between print:hidden">
-          <Link
-            href={band.slug ? `/bands/${band.slug}` : `/events/${event.id}`}
-            className="text-xs sm:text-sm text-[#9a9fc4] hover:text-[#f5f7ff] flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to {band.name}
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/tickets"
+              className="text-xs sm:text-sm text-[#9a9fc4] hover:text-[#f5f7ff] flex items-center gap-1.5 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Tickets
+            </Link>
+            <Link
+              href={`/events/${event.id}`}
+              className="text-xs sm:text-sm text-[#20efe0] hover:underline"
+            >
+              Event Page
+            </Link>
+          </div>
 
           <div className="flex items-center gap-2">
             <Button

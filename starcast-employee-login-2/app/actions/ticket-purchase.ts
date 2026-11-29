@@ -41,7 +41,20 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
 
     if (!event) return { success: false, error: "Event not found" }
     if (event.status !== "active") {
-      return { success: false, error: "This event is no longer active for ticket sales." }
+      return {
+        success: false,
+        error:
+          event.status === "pending_approval"
+            ? "This event is still awaiting StarCast Admin approval."
+            : "This event is no longer active for ticket sales.",
+      }
+    }
+
+    const effectiveEnd = event.eventEndDate
+      ? new Date(event.eventEndDate)
+      : new Date(event.eventDate.getTime() + 60 * 60 * 1000)
+    if (Date.now() > effectiveEnd.getTime()) {
+      return { success: false, error: "This event has already ended." }
     }
 
     if (tier === "vip" && !event.vipEnabled) {
@@ -74,9 +87,9 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
     // StarCast retains a 10% platform & escrow service fee on paid online ticket sales
     const platformFeeCents = totalCents > 0 ? Math.round(totalCents * 0.1) : 0
 
-    // Count existing issued tickets for sequential ticket numbering
-    const [{ count: existingIssued }] = await db
-      .select({ count: sql<number>`count(*)::int` })
+    // Find highest issued ticket number for collision-free sequential numbering
+    const [{ maxNum: existingIssued }] = await db
+      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
       .from(bandTicketInstances)
       .where(eq(bandTicketInstances.eventId, event.id))
 
@@ -214,6 +227,14 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
             .join(" & ")}`
         : ""
 
+    const resolvedFlyerUrl = (() => {
+      if (!event.flyerUrl?.trim()) return undefined
+      const raw = event.flyerUrl.trim()
+      const abs = /^https?:\/\//i.test(raw) ? raw : `${baseUrl}${raw.startsWith("/") ? "" : "/"}${raw}`
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(abs)) return undefined
+      return /^https?:\/\//i.test(abs) ? [abs] : undefined
+    })()
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
@@ -235,7 +256,7 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
                 day: "numeric",
                 year: "numeric",
               })} at ${event.startTime || "8:00 PM"}${vipPerksSummary}`,
-              images: event.flyerUrl ? [event.flyerUrl] : undefined,
+              images: resolvedFlyerUrl,
             },
           },
         },
@@ -316,8 +337,8 @@ export async function verifyAndFulfillTicketOrder(sessionId: string) {
 
     const tier: "general" | "vip" = order.ticketTier === "vip" ? "vip" : "general"
 
-    const [{ count: existingIssued }] = await db
-      .select({ count: sql<number>`count(*)::int` })
+    const [{ maxNum: existingIssued }] = await db
+      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
       .from(bandTicketInstances)
       .where(eq(bandTicketInstances.eventId, order.eventId))
 

@@ -34,6 +34,7 @@ interface PrintTicketsClientProps {
     totalInventory: number
     remainingInventory: number
     ageRestriction: string | null
+    status?: string
   }
   organizerName: string
   tickets: PrintableTicket[]
@@ -59,7 +60,12 @@ export function PrintTicketsClient({
     year: "numeric",
   })
 
-  const visibleTickets = onlyValid ? tickets.filter((t) => t.status === "valid") : tickets
+  const isApprovedEvent = event.status === "active" || event.status === "sold_out"
+  const visibleTickets = isApprovedEvent
+    ? onlyValid
+      ? tickets.filter((t) => t.status === "valid")
+      : tickets
+    : []
 
   async function handleMintBatch(e: React.FormEvent) {
     e.preventDefault()
@@ -141,54 +147,59 @@ export function PrintTicketsClient({
             </label>
           </div>
 
-          {/* Mint New Physical Batch Form */}
-          <form
-            onSubmit={handleMintBatch}
-            className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-3 border-t border-[#20205a]/70"
-          >
-            <div className="sm:col-span-3">
-              <Label htmlFor="phys-qty" className="text-xs text-[#9a9fc4]">
-                Quantity to Generate
-              </Label>
-              <Input
-                id="phys-qty"
-                type="number"
-                min="1"
-                max={Math.max(1, Math.min(200, event.remainingInventory))}
-                value={String(qty)}
-                onChange={(e) => setQty(Math.max(1, parseInt(e.target.value || "1", 10)))}
-                className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl font-mono"
-              />
+          {!isApprovedEvent ? (
+            <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/45 text-amber-200 text-xs sm:text-sm">
+              <strong>Waiting for StarCast Admin Approval:</strong> Physical pre-sale QR tickets unlock for generation and printing as soon as StarCast Admin approves this event.
             </div>
+          ) : (
+            <form
+              onSubmit={handleMintBatch}
+              className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-3 border-t border-[#20205a]/70"
+            >
+              <div className="sm:col-span-3">
+                <Label htmlFor="phys-qty" className="text-xs text-[#9a9fc4]">
+                  Quantity to Generate
+                </Label>
+                <Input
+                  id="phys-qty"
+                  type="number"
+                  min="1"
+                  max={Math.max(1, Math.min(200, event.remainingInventory))}
+                  value={String(qty)}
+                  onChange={(e) => setQty(Math.max(1, parseInt(e.target.value || "1", 10)))}
+                  className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl font-mono"
+                />
+              </div>
 
-            <div className="sm:col-span-5">
-              <Label htmlFor="phys-label" className="text-xs text-[#9a9fc4]">
-                Ticket Label / Batch Note (printed on stub)
-              </Label>
-              <Input
-                id="phys-label"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="Physical Pre-Sale Ticket"
-                className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl"
-              />
-            </div>
+              <div className="sm:col-span-5">
+                <Label htmlFor="phys-label" className="text-xs text-[#9a9fc4]">
+                  Ticket Label / Batch Note (printed on stub)
+                </Label>
+                <Input
+                  id="phys-label"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="Physical Pre-Sale Ticket"
+                  className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl"
+                />
+              </div>
 
-            <div className="sm:col-span-4">
-              <Button
-                type="submit"
-                disabled={busy || event.remainingInventory <= 0}
-                className="w-full h-10 rounded-xl bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold text-xs"
-              >
-                {busy ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                ) : (
-                  <Plus className="w-4 h-4 mr-1.5" />
-                )}
-                {event.remainingInventory <= 0 ? "Sold Out" : "Generate Printable Batch"}
-              </Button>
-            </div>
-          </form>
+              <div className="sm:col-span-4">
+                <Button
+                  type="submit"
+                  disabled={busy || event.remainingInventory <= 0}
+                  className="w-full h-10 rounded-xl bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold text-xs"
+                >
+                  {busy ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                  ) : (
+                    <Plus className="w-4 h-4 mr-1.5" />
+                  )}
+                  {event.remainingInventory <= 0 ? "Sold Out" : "Generate Printable Batch"}
+                </Button>
+              </div>
+            </form>
+          )}
 
           {error && (
             <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs">

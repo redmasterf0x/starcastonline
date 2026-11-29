@@ -428,8 +428,8 @@ export default function DashboardPage() {
               </Card>
             </Link>
 
-            {/* Sell Tickets & Events Card */}
-            <Link href="/tickets/seller-central" className="block group h-full">
+            {/* Top City Tickets Hub Card (keeps seller flow locked within /tickets) */}
+            <Link href="/tickets" className="block group h-full">
               <Card className="h-full border border-[#20205a] bg-[#0c0c3f]/60 transition-all hover:border-[#ffd166]/60 hover:shadow-[0_0_25px_rgba(255,209,102,0.15)] group-hover:bg-[#0c0c3f]/80">
                 <CardContent className="p-5 flex flex-col justify-between h-full">
                   <div>
@@ -439,52 +439,22 @@ export default function DashboardPage() {
                       </div>
                       <Badge
                         variant="outline"
-                        className={
-                          profile.isAdmin ||
-                          profile.ticketingStatus === "approved" ||
-                          userBand?.ticketing_status === "approved"
-                            ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10 text-[11px]"
-                            : profile.ticketingStatus === "applied" || userBand?.ticketing_status === "applied"
-                            ? "border-[#ffd166]/40 text-[#ffd166] bg-[#ffd166]/10 text-[11px]"
-                            : "border-[#ea6f2a]/40 text-[#ea6f2a] bg-[#ea6f2a]/10 text-[11px]"
-                        }
+                        className="border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[11px]"
                       >
-                        {profile.isAdmin ||
-                        profile.ticketingStatus === "approved" ||
-                        userBand?.ticketing_status === "approved"
-                          ? "Approved"
-                          : profile.ticketingStatus === "applied" || userBand?.ticketing_status === "applied"
-                          ? "Pending Review"
-                          : "Seller Central"}
+                        Tickets
                       </Badge>
                     </div>
                     <h3 className="text-lg font-semibold text-[#f5f7ff] group-hover:text-[#ffd166] transition-colors flex items-center justify-between">
-                      Ticket Seller Central
+                      Top City Tickets
                       <ChevronRight className="w-4 h-4 text-[#9a9fc4] group-hover:text-[#ffd166] group-hover:translate-x-1 transition-all" />
                     </h3>
                     <p className="text-sm text-[#9a9fc4] mt-1.5 leading-relaxed">
-                      Apply to sell event tickets, link your Stripe payout account, post events directly in Seller Central, and scan QR passes at the door.
+                      Browse upcoming events, view your QR passes &amp; purchase history, or apply for ticketing rights on the Tickets page.
                     </p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-[#20205a]/60 text-xs flex items-center justify-between">
-                    {profile.isAdmin ||
-                    profile.ticketingStatus === "approved" ||
-                    userBand?.ticketing_status === "approved" ? (
-                      <>
-                        <span className="text-emerald-400 font-semibold">Open Seller Central</span>
-                        <span className="text-emerald-400">&rarr;</span>
-                      </>
-                    ) : profile.ticketingStatus === "applied" || userBand?.ticketing_status === "applied" ? (
-                      <>
-                        <span className="text-[#ffd166] font-semibold">Awaiting admin approval</span>
-                        <span className="text-[#ffd166]">&rarr;</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-[#ea6f2a] font-semibold">Apply to sell tickets</span>
-                        <span className="text-[#ea6f2a]">&rarr;</span>
-                      </>
-                    )}
+                    <span className="text-[#ffd166] font-semibold">Open Tickets Page</span>
+                    <span className="text-[#ffd166]">&rarr;</span>
                   </div>
                 </CardContent>
               </Card>

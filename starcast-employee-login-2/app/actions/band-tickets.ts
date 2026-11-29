@@ -343,15 +343,13 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
       }
     }
 
-    // Approved sellers must link their Stripe payout account in Seller Central before posting events
-    if (!viewer.isAdmin) {
-      const stripeState = await resolveSellerStripeStatusForUser(viewer.userId)
-      const bandStripeActive = band?.stripeAccountStatus === "active" && Boolean(band?.stripeAccountId)
-      if (stripeState.status !== "active" && !bandStripeActive) {
-        return {
-          success: false,
-          error: "Please link and finish setting up your Stripe payout account in Ticket Seller Central before creating an event.",
-        }
+    // Approved sellers MUST link their Stripe payout account in Seller Central before requesting an event/ticket
+    const stripeState = await resolveSellerStripeStatusForUser(viewer.userId)
+    const bandStripeActive = band?.stripeAccountStatus === "active" && Boolean(band?.stripeAccountId)
+    if (stripeState.status !== "active" && !bandStripeActive) {
+      return {
+        success: false,
+        error: "Please link and finish setting up your Stripe payout account in Ticket Seller Central before requesting a ticketed event.",
       }
     }
 
@@ -738,7 +736,12 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
             : event.recurrenceFrequency,
         customLinks:
           input.customLinks !== undefined ? sanitizeEventLinks(input.customLinks) : event.customLinks,
-        status: viewer.isAdmin && input.status ? input.status : event.status,
+        status:
+          viewer.isAdmin && input.status
+            ? input.status
+            : !viewer.isAdmin && event.status === "rejected"
+              ? "pending_approval"
+              : event.status,
         escrowReleaseDate,
         updatedAt: new Date(),
       })
@@ -815,6 +818,13 @@ export async function deleteBandEvent(eventId: string) {
     const isCreator = isEventOwner(event, band, viewer.userId)
     if (!isCreator && !viewer.isAdmin) {
       return { success: false, error: "Unauthorized to delete this event." }
+    }
+
+    if (event.escrowStatus === "released" && !viewer.isAdmin) {
+      return {
+        success: false,
+        error: "Cannot delete an event after ticket payouts have already been disbursed.",
+      }
     }
 
     // Fetch all paid orders for this event so we can issue full refunds before removing the event
@@ -964,13 +974,15 @@ export async function getPublicBandEvents(bandSlugOrId: string) {
 
     if (!band) return []
 
+    const now = new Date()
     const rows = await db
       .select()
       .from(bandEvents)
       .where(
         and(
           eq(bandEvents.bandId, band.id),
-          sql`${bandEvents.status} IN ('active', 'sold_out')`
+          sql`${bandEvents.status} IN ('active', 'sold_out')`,
+          sql`COALESCE(${bandEvents.eventEndDate}, ${bandEvents.eventDate} + interval '1 hour') >= ${now}`
         )
       )
       .orderBy(asc(bandEvents.eventDate))
@@ -1339,6 +1351,16 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
       return { success: false, error: "Unauthorized to check in tickets for this event" }
     }
 
+    if (ticket.event.status !== "active" && ticket.event.status !== "sold_out") {
+      return {
+        success: false,
+        error:
+          ticket.event.status === "pending_approval"
+            ? "This event is still awaiting StarCast Admin approval and cannot check in tickets yet."
+            : `This event is ${ticket.event.status} and cannot check in tickets.`,
+      }
+    }
+
     if (ticket.instance.status === "checked_in") {
       return {
         success: false,
@@ -1417,6 +1439,16 @@ export async function recordDoorCashSale({
       return { success: false, error: "Unauthorized to record cash sales for this event" }
     }
 
+    if (event.status !== "active" && event.status !== "sold_out") {
+      return {
+        success: false,
+        error:
+          event.status === "pending_approval"
+            ? "This event must be approved by StarCast Admin before door sales can be recorded."
+            : `Cannot record cash sales while event status is ${event.status}.`,
+      }
+    }
+
     if (event.remainingInventory < qty) {
       return {
         success: false,
@@ -1471,14 +1503,18 @@ export async function recordDoorCashSale({
       })
       .returning()
 
-    const currentSold = updatedEvent.totalInventory - updatedEvent.remainingInventory - qty
+    const [{ maxNum: baseMaxNum }] = await db
+      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
+      .from(bandTicketInstances)
+      .where(eq(bandTicketInstances.eventId, event.id))
+
     const instancesToInsert = []
     for (let i = 0; i < qty; i++) {
       instancesToInsert.push({
         orderId: order.id,
         eventId: event.id,
         bandId: band?.id || null,
-        ticketNumber: Math.max(1, currentSold + i + 1),
+        ticketNumber: (baseMaxNum || 0) + i + 1,
         qrToken: crypto.randomUUID(),
         holderName: holderLabel,
         holderEmail: "cash@door.starcast.online",
@@ -1533,6 +1569,16 @@ export async function issuePhysicalPrintTickets({
       return { success: false, error: "Only the event creator or an admin can print physical pre-sale tickets." }
     }
 
+    if (event.status !== "active" && event.status !== "sold_out") {
+      return {
+        success: false,
+        error:
+          event.status === "pending_approval"
+            ? "This event must be approved by StarCast Admin before physical tickets can be generated or printed."
+            : `Cannot generate physical tickets while event status is ${event.status}.`,
+      }
+    }
+
     if (event.remainingInventory < qty) {
       return {
         success: false,
@@ -1580,14 +1626,18 @@ export async function issuePhysicalPrintTickets({
       })
       .returning()
 
-    const currentSold = updatedEvent.totalInventory - updatedEvent.remainingInventory - qty
+    const [{ maxNum: baseMaxNum }] = await db
+      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
+      .from(bandTicketInstances)
+      .where(eq(bandTicketInstances.eventId, event.id))
+
     const instancesToInsert = []
     for (let i = 0; i < qty; i++) {
       instancesToInsert.push({
         orderId: order.id,
         eventId: event.id,
         bandId: band?.id || null,
-        ticketNumber: Math.max(1, currentSold + i + 1),
+        ticketNumber: (baseMaxNum || 0) + i + 1,
         qrToken: crypto.randomUUID(),
         holderName: holderLabel,
         holderEmail: "physical@print.starcast.online",

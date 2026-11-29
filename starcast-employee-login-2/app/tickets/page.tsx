@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { Suspense } from "react"
 import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { getViewerPermissions } from "@/lib/permissions"
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { getMyTicketHistory } from "@/app/actions/band-tickets"
 import { MyTicketsSection, type UserTicketItem, type UserOrderHistoryItem } from "./my-tickets-section"
+import { ApplyTicketingControl } from "./apply-ticketing-modal"
 
 export const dynamic = "force-dynamic"
 
@@ -45,28 +47,53 @@ export default async function TicketsPage() {
     .orderBy(asc(bandEvents.eventDate))
 
   let isApprovedSeller = false
+  let applicationStatus: "none" | "applied" | "rejected" | "approved" = "none"
+  let defaultOrganizerName = ""
+  let existingNotes = ""
   let myTickets: UserTicketItem[] = []
   let myOrders: UserOrderHistoryItem[] = []
 
   if (session?.user) {
-    const [viewer, [userProfile], approvedRows, historyRes] = await Promise.all([
+    const [viewer, [userProfile], myBandRows, historyRes] = await Promise.all([
       getViewerPermissions().catch(() => null),
       db
-        .select({ ticketingStatus: profiles.ticketingStatus })
+        .select({
+          ticketingStatus: profiles.ticketingStatus,
+          ticketingApplicationNotes: profiles.ticketingApplicationNotes,
+          sellerOrganizerName: profiles.sellerOrganizerName,
+          firstName: profiles.firstName,
+          lastName: profiles.lastName,
+        })
         .from(profiles)
         .where(eq(profiles.userId, session.user.id))
         .limit(1),
       db
-        .select({ id: bands.id })
+        .select({ id: bands.id, ticketingStatus: bands.ticketingStatus })
         .from(bands)
-        .where(and(eq(bands.ownerUserId, session.user.id), eq(bands.ticketingStatus, "approved")))
-        .limit(1),
+        .where(eq(bands.ownerUserId, session.user.id)),
       getMyTicketHistory(),
     ])
+    const hasApprovedBand = myBandRows.some((b) => b.ticketingStatus === "approved")
+    const hasPendingBand = myBandRows.some((b) => b.ticketingStatus === "applied")
+
     isApprovedSeller =
       userProfile?.ticketingStatus === "approved" ||
-      approvedRows.length > 0 ||
+      hasApprovedBand ||
       Boolean(viewer?.isAdmin)
+
+    applicationStatus = isApprovedSeller
+      ? "approved"
+      : userProfile?.ticketingStatus === "applied" || hasPendingBand
+      ? "applied"
+      : userProfile?.ticketingStatus === "rejected"
+      ? "rejected"
+      : "none"
+
+    defaultOrganizerName =
+      userProfile?.sellerOrganizerName?.trim() ||
+      `${userProfile?.firstName || ""} ${userProfile?.lastName || ""}`.trim() ||
+      ""
+    existingNotes = userProfile?.ticketingApplicationNotes || ""
 
     myTickets = historyRes.tickets || []
     myOrders = historyRes.orders || []
@@ -106,22 +133,15 @@ export default async function TicketsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 self-start md:self-center shrink-0">
-              {isApprovedSeller ? (
-                <Button
-                  asChild
-                  className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-extrabold rounded-xl h-10 px-4 text-xs shadow-md"
-                >
-                  <Link href="/tickets/seller-central">Ticket Seller Central &rarr;</Link>
-                </Button>
-              ) : (
-                <Button
-                  asChild
-                  variant="outline"
-                  className="border-[#20efe0]/40 bg-[#05052d]/80 text-[#f5f7ff] hover:bg-[#20205a]/70 rounded-xl h-10 px-4 text-xs font-semibold"
-                >
-                  <Link href="/tickets/seller-central">Ticket Seller Central &rarr;</Link>
-                </Button>
-              )}
+              <Suspense fallback={null}>
+                <ApplyTicketingControl
+                  isSignedIn={Boolean(session?.user)}
+                  isApprovedSeller={isApprovedSeller}
+                  applicationStatus={applicationStatus}
+                  defaultOrganizerName={defaultOrganizerName}
+                  existingNotes={existingNotes}
+                />
+              </Suspense>
             </div>
           </div>
         </div>

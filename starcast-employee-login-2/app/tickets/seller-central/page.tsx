@@ -21,6 +21,12 @@ export default async function TicketSellerCentralPage() {
 
   const data = await getTicketSellerCentralData()
 
+  // Strictly lock Ticket Seller Central behind approved ticketing rights;
+  // unapproved members are sent right back to the Tickets page application modal.
+  if (!data.isApprovedSeller) {
+    redirect("/tickets?apply=1")
+  }
+
   return (
     <SellerCentralClient
       isApprovedSeller={Boolean(data.isApprovedSeller)}

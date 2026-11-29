@@ -98,6 +98,7 @@ export function EventBuyClient({
     venueName: initialEvent.venueName || "",
     venueAddress: initialEvent.venueAddress || "",
     eventDate: "",
+    eventEndDate: "",
     doorsOpenTime: initialEvent.doorsOpenTime || "7:00 PM",
     startTime: initialEvent.startTime || "8:00 PM",
     priceCents: initialEvent.priceCents ?? 0,
@@ -143,15 +144,27 @@ export function EventBuyClient({
   const isSoldOut =
     event.status === "sold_out" || (gaAvailable <= 0 && (!event.vipEnabled || vipAvailable <= 0))
   const isTierSoldOut = activeRemaining <= 0
-  const isInactive = event.status !== "active" && event.status !== "sold_out"
+  const eventEndMs = event.eventEndDate
+    ? new Date(event.eventEndDate).getTime()
+    : new Date(event.eventDate).getTime() + 60 * 60 * 1000
+  const isEnded = Date.now() > eventEndMs
+  const isInactive = isEnded || (event.status !== "active" && event.status !== "sold_out")
   const maxQty = Math.min(10, Math.max(1, activeRemaining || 1))
   const totalCents = activeUnitPriceCents * quantity
 
   function openEditModal() {
     const dt = event.eventDate ? new Date(event.eventDate) : null
+    const endDt = event.eventEndDate
+      ? new Date(event.eventEndDate)
+      : dt
+        ? new Date(dt.getTime() + 60 * 60 * 1000)
+        : null
     const pad = (n: number) => String(n).padStart(2, "0")
     const localDateTime = dt
       ? `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+      : ""
+    const localEndDateTime = endDt
+      ? `${endDt.getFullYear()}-${pad(endDt.getMonth() + 1)}-${pad(endDt.getDate())}T${pad(endDt.getHours())}:${pad(endDt.getMinutes())}`
       : ""
     setEditForm({
       title: event.title || "",
@@ -159,6 +172,7 @@ export function EventBuyClient({
       venueName: event.venueName || "",
       venueAddress: event.venueAddress || "",
       eventDate: localDateTime,
+      eventEndDate: localEndDateTime,
       doorsOpenTime: event.doorsOpenTime || "7:00 PM",
       startTime: event.startTime || "8:00 PM",
       priceCents: event.priceCents ?? 0,
@@ -212,6 +226,7 @@ export function EventBuyClient({
       const payload = {
         ...editForm,
         eventDate: editForm.eventDate ? new Date(editForm.eventDate).toISOString() : "",
+        eventEndDate: editForm.eventEndDate ? new Date(editForm.eventEndDate).toISOString() : undefined,
       }
       const res = await updateBandEvent(event.id, payload)
       if (res.success && res.event) {
@@ -595,18 +610,25 @@ export function EventBuyClient({
             {isInactive ? (
               <div className="p-5 rounded-2xl bg-amber-950/40 border border-amber-500/45 text-amber-200 text-sm text-center space-y-3">
                 <p className="font-bold">
-                  {event.status === "pending_approval"
+                  {isEnded && event.status !== "pending_approval" && event.status !== "rejected"
+                    ? "This Event Has Ended"
+                    : event.status === "pending_approval"
                     ? "Pending Admin Approval"
                     : event.status === "rejected"
                     ? "Not Approved for Ticket Sales"
                     : `This event is currently ${event.status}.`}
                 </p>
+                {isEnded && event.status !== "pending_approval" && event.status !== "rejected" && (
+                  <p className="text-xs text-[#dbe0fb]">
+                    Ticket sales for this show have closed because the event has ended.
+                  </p>
+                )}
                 {event.status === "pending_approval" && (
                   <p className="text-xs text-[#dbe0fb]">
                     Tickets will become available for purchase as soon as StarCast Admin approves this event listing.
                   </p>
                 )}
-                {isAdmin && (
+                {isAdmin && event.status === "pending_approval" && (
                   <Button
                     type="button"
                     size="sm"
@@ -781,7 +803,7 @@ export function EventBuyClient({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label htmlFor="pg-edit-date" className="text-xs text-[#9a9fc4]">
-                  Event Date &amp; Time *
+                  Event Start Date &amp; Time *
                 </Label>
                 <Input
                   id="pg-edit-date"
@@ -793,6 +815,19 @@ export function EventBuyClient({
                 />
               </div>
               <div>
+                <Label htmlFor="pg-edit-end-date" className="text-xs text-[#ffd166]">
+                  Event End Date &amp; Time (Opt.)
+                </Label>
+                <Input
+                  id="pg-edit-end-date"
+                  type="datetime-local"
+                  min={editForm.eventDate || undefined}
+                  value={editForm.eventEndDate}
+                  onChange={(e) => setEditForm({ ...editForm, eventEndDate: e.target.value })}
+                  className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff] text-xs"
+                />
+              </div>
+              <div>
                 <Label htmlFor="pg-edit-doors" className="text-xs text-[#9a9fc4]">
                   Doors Open
                 </Label>
@@ -800,17 +835,6 @@ export function EventBuyClient({
                   id="pg-edit-doors"
                   value={editForm.doorsOpenTime}
                   onChange={(e) => setEditForm({ ...editForm, doorsOpenTime: e.target.value })}
-                  className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff]"
-                />
-              </div>
-              <div>
-                <Label htmlFor="pg-edit-start" className="text-xs text-[#9a9fc4]">
-                  Show Start
-                </Label>
-                <Input
-                  id="pg-edit-start"
-                  value={editForm.startTime}
-                  onChange={(e) => setEditForm({ ...editForm, startTime: e.target.value })}
                   className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff]"
                 />
               </div>
