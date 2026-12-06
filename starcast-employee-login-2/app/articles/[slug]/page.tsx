@@ -105,6 +105,61 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default function ArticlePage() {
-  return <ArticleContent />
+export default async function ArticlePage({ params }: Props) {
+  const { slug } = await params
+  const decodedSlug = decodeURIComponent(slug)
+  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://starcast.online").replace(/\/$/, "")
+
+  let article: Awaited<ReturnType<typeof getArticleBySlug>> | null = null
+  try {
+    article = await getArticleBySlug(decodedSlug)
+  } catch {
+    article = null
+  }
+
+  const authorName = article
+    ? cleanText(`${article.authorFirstName || ""} ${article.authorLastName || ""}`) || "StarCast Media"
+    : "StarCast Media"
+
+  const articleJsonLd =
+    article && article.approved
+      ? {
+          "@context": "https://schema.org",
+          "@type": "NewsArticle",
+          headline: article.title,
+          description: cleanText(article.excerpt || article.content).slice(0, 180),
+          image: article.thumbnailUrl
+            ? [
+                article.thumbnailUrl.startsWith("http")
+                  ? article.thumbnailUrl
+                  : `${baseUrl}${article.thumbnailUrl.startsWith("/") ? "" : "/"}${article.thumbnailUrl}`,
+              ]
+            : [`${baseUrl}/api/og-card/${encodeURIComponent(slug)}`],
+          datePublished: article.createdAt ? new Date(article.createdAt).toISOString() : undefined,
+          dateModified: article.createdAt ? new Date(article.createdAt).toISOString() : undefined,
+          author: {
+            "@type": "Person",
+            name: authorName,
+          },
+          publisher: {
+            "@id": "https://starcast.online/#organization",
+          },
+          mainEntityOfPage: {
+            "@type": "WebPage",
+            "@id": `${baseUrl}/articles/${encodeURIComponent(slug)}`,
+          },
+        }
+      : null
+
+  return (
+    <>
+      {articleJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
+      <ArticleContent />
+    </>
+  )
 }

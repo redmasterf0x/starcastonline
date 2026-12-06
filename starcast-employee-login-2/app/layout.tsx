@@ -22,11 +22,11 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "StarCast Media | #1 Topeka Media Company & YouTube Broadcast Network | Topeka, KS",
-    template: "%s | StarCast Media Topeka | Topeka Media Company",
+    default: "StarCast Media | Topeka's Premier Media Company, Broadcast Studio & Live Tickets",
+    template: "%s | StarCast Media — Topeka, KS",
   },
   description:
-    "StarCast Media (@starcastlivemedia) is Topeka's leading local media company, YouTube broadcast network, and video production studio. We deliver uncut original talk shows, live music performances, sports broadcasting, podcast recordings, and targeted local advertising across Topeka, Kansas.",
+    "StarCast Media (@starcastlivemedia) is Topeka's leading local media company, YouTube broadcast network, video & podcast production studio, artist music platform, and live event ticketing hub in Topeka, Kansas.",
   keywords: [
     "topeka media company",
     "media company topeka",
@@ -119,6 +119,10 @@ export const metadata: Metadata = {
   },
   other: {
     "apple-mobile-web-app-capable": "yes",
+    "geo.region": "US-KS",
+    "geo.placename": "Topeka, Kansas",
+    "geo.position": "39.0473;-95.6752",
+    ICBM: "39.0473, -95.6752",
   },
   manifest: "/manifest.webmanifest",
   verification: {
@@ -145,27 +149,43 @@ export default function RootLayout({
     "@type": ["LocalBusiness", "TelevisionStation", "RadioStation", "ProfessionalService", "Organization"],
     "@id": "https://starcast.online/#organization",
     name: "StarCast Media",
-    legalName: "StarCast Media LLC",
+    legalName: "StarCast Live Media LLC",
     alternateName: [
       "StarCast",
-      "Starcast Online",
-      "Starcast Live Media",
+      "StarCast Online",
+      "StarCast Live Media",
       "StarCast Media Topeka",
+      "Top City Tickets",
       "@starcastlivemedia",
       "StarCast Broadcast Studio",
     ],
     description:
-      "Topeka's premier local media company, YouTube broadcast network, and video production studio offering multi-camera live streaming, podcast recording, live music performances, sports broadcasting, and local business advertising in Topeka, Kansas.",
+      "Topeka's premier local media company, YouTube broadcast network, video & podcast production studio, artist music platform, and live event ticketing hub in Topeka, Kansas.",
     url: "https://starcast.online",
     logo: {
       "@type": "ImageObject",
       url: "https://starcast.online/images/spacemanlogo.png",
-      width: "800",
-      height: "800",
+      width: 1024,
+      height: 1024,
     },
     image: "https://starcast.online/images/spacemanlogo.png",
-    telephone: "+1-785-555-0100",
-    email: "contact@starcast.online",
+    email: "starcastlivemedia@gmail.com",
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: "customer service",
+        email: "starcastlivemedia@gmail.com",
+        areaServed: "US",
+        availableLanguage: "English",
+      },
+      {
+        "@type": "ContactPoint",
+        contactType: "sales",
+        email: "starcastlivemedia@gmail.com",
+        areaServed: "US",
+        availableLanguage: "English",
+      },
+    ],
     address: {
       "@type": "PostalAddress",
       addressLocality: "Topeka",
@@ -182,6 +202,14 @@ export default function RootLayout({
       {
         "@type": "City",
         name: "Topeka",
+      },
+      {
+        "@type": "City",
+        name: "Lawrence",
+      },
+      {
+        "@type": "City",
+        name: "Manhattan",
       },
       {
         "@type": "AdministrativeArea",
@@ -201,6 +229,7 @@ export default function RootLayout({
       "https://www.youtube.com/channel/UCZ3dy9aqC46t33dzbBSmNjw",
       "https://open.spotify.com/show/5gfZgUVxAdXLbZ1Ffb4uod",
       "https://podcasts.apple.com/us/podcast/starcast-presents-the-observation-deck/id1896849212",
+      "https://starcastsupply.myshopify.com",
       "https://starcast.online",
     ],
     knowsAbout: [
@@ -265,6 +294,15 @@ export default function RootLayout({
             name: "Sports Broadcasting & Highlights",
             description:
               "Play-by-play and color commentary live broadcasting for Kansas high school, collegiate, and regional sporting events.",
+          },
+        },
+        {
+          "@type": "Offer",
+          itemOffered: {
+            "@type": "Service",
+            name: "Live Event Ticketing & Box Office (Top City Tickets)",
+            description:
+              "Local QR event ticketing, walk-up door sales, and box office management for live shows, concerts, and community events in Topeka, KS.",
           },
         },
       ],
@@ -346,13 +384,20 @@ export default function RootLayout({
       {
         "@type": "ListItem",
         position: 5,
+        name: "Top City Tickets",
+        description: "Buy official QR tickets for live music, comedy, broadcasts, and local events in Topeka, KS.",
+        url: "https://starcast.online/tickets",
+      },
+      {
+        "@type": "ListItem",
+        position: 6,
         name: "Sponsor & Advertise",
         description: "Grow your business with targeted local Topeka advertising, episode sponsorships, and commercials.",
         url: "https://starcast.online/sponsors",
       },
       {
         "@type": "ListItem",
-        position: 6,
+        position: 7,
         name: "About StarCast Media",
         description: "Learn about Topeka's leading media production company, studio facility, and broadcast network.",
         url: "https://starcast.online/information",

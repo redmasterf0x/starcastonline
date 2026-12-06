@@ -18,9 +18,28 @@ import { ApplyTicketingControl } from "./apply-ticketing-modal"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Top City Tickets",
+  title: "Top City Tickets | Live Events, Concerts & Shows in Topeka, KS",
   description:
-    "Top City Tickets — Browse upcoming live events, view your saved or purchased QR tickets, and buy passes on StarCast Online.",
+    "Browse upcoming live events, concerts, comedy, and broadcast shows in Topeka, Kansas. Fast guest checkout with instant QR tickets on StarCast Online.",
+  keywords: [
+    "topeka tickets",
+    "top city tickets",
+    "events in topeka ks",
+    "topeka live music tickets",
+    "concerts in topeka kansas",
+    "starcast live tickets",
+  ],
+  alternates: {
+    canonical: "https://starcast.online/tickets",
+  },
+  openGraph: {
+    title: "Top City Tickets | Live Events & Shows in Topeka, KS",
+    description:
+      "Get official QR tickets for live events, concerts, and broadcasts in Topeka, Kansas — fast guest checkout, no account required.",
+    url: "https://starcast.online/tickets",
+    siteName: "StarCast Media",
+    type: "website",
+  },
 }
 
 export default async function TicketsPage() {

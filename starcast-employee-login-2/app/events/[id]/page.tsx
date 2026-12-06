@@ -168,18 +168,79 @@ export default async function PublicEventPage({
     ...safeEvent
   } = row.event
 
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "https://starcast.online"
+  ).replace(/\/$/, "")
+
+  const organizerLabel = row.band?.name || row.event.organizerName || "StarCast Media"
+  const eventImageUrl = row.event.flyerUrl
+    ? row.event.flyerUrl.startsWith("http")
+      ? row.event.flyerUrl
+      : `${baseUrl}${row.event.flyerUrl.startsWith("/") ? "" : "/"}${row.event.flyerUrl}`
+    : `${baseUrl}/api/og-event/${row.event.id}`
+
+  const eventEndIso = row.event.eventEndDate
+    ? new Date(row.event.eventEndDate).toISOString()
+    : new Date(new Date(row.event.eventDate).getTime() + 60 * 60 * 1000).toISOString()
+
+  const eventJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: row.event.title,
+    description:
+      row.event.description ||
+      `Get official QR tickets to ${row.event.title} presented by ${organizerLabel} at ${row.event.venueName}.`,
+    startDate: new Date(row.event.eventDate).toISOString(),
+    endDate: eventEndIso,
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    eventStatus:
+      row.event.status === "cancelled"
+        ? "https://schema.org/EventCancelled"
+        : "https://schema.org/EventScheduled",
+    image: [eventImageUrl],
+    location: {
+      "@type": "Place",
+      name: row.event.venueName,
+      address: row.event.venueAddress || `${row.event.venueName}, Topeka, KS`,
+    },
+    organizer: {
+      "@type": "Organization",
+      name: organizerLabel,
+      url: row.band?.slug ? `${baseUrl}/bands/${row.band.slug}` : baseUrl,
+    },
+    offers: {
+      "@type": "Offer",
+      url: `${baseUrl}/events/${row.event.id}`,
+      price: (row.event.priceCents / 100).toFixed(2),
+      priceCurrency: "USD",
+      availability:
+        row.event.status === "sold_out" || row.event.remainingInventory <= 0
+          ? "https://schema.org/SoldOut"
+          : "https://schema.org/InStock",
+      validFrom: row.event.createdAt ? new Date(row.event.createdAt).toISOString() : undefined,
+    },
+  }
+
   return (
-    <EventBuyClient
-      event={safeEvent as any}
-      band={{
-        id: row.band?.id || "",
-        name: row.band?.name || row.event.organizerName || "StarCast Event",
-        slug: row.band?.slug || null,
-        logoUrl: row.band?.logoUrl || null,
-      }}
-      canScan={canScan}
-      canEdit={canEdit}
-      isAdmin={isAdmin}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(eventJsonLd).replace(/</g, "\\u003c") }}
+      />
+      <EventBuyClient
+        event={safeEvent as any}
+        band={{
+          id: row.band?.id || "",
+          name: row.band?.name || row.event.organizerName || "StarCast Event",
+          slug: row.band?.slug || null,
+          logoUrl: row.band?.logoUrl || null,
+        }}
+        canScan={canScan}
+        canEdit={canEdit}
+        isAdmin={isAdmin}
+      />
+    </>
   )
 }
