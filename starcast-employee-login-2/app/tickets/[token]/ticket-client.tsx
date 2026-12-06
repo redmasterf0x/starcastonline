@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
+import { authClient } from "@/lib/auth-client"
 import { ResponsiveHeader } from "@/components/responsive-header"
 import { Footer } from "@/components/footer"
 import { EventLocationMap } from "@/components/tickets/event-location-map"
@@ -37,6 +38,13 @@ interface TicketClientProps {
     checkedInAt: Date | null
     createdAt: Date
   }
+  siblingTickets?: Array<{
+    id: string
+    ticketNumber: number
+    qrToken: string
+    ticketTier?: string
+    status: string
+  }>
   event: {
     id: string
     title: string
@@ -80,12 +88,14 @@ interface TicketClientProps {
 
 export function TicketClient({
   ticket,
+  siblingTickets = [],
   event,
   band,
   order,
   qrDataUrl,
   isNewPurchase = false,
 }: TicketClientProps) {
+  const { data: session } = authClient.useSession()
   const [copied, setCopied] = useState(false)
 
   const eventDate = new Date(event.eventDate)
@@ -139,25 +149,36 @@ export function TicketClient({
             <div className="flex items-start gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold text-sm sm:text-base">Ticket Confirmed &amp; Reserved!</p>
+                <p className="font-bold text-sm sm:text-base">Ticket Confirmed &amp; Ready!</p>
                 <p className="text-xs sm:text-sm text-[#f5f7ff]/90 leading-relaxed">
-                  We will email you a copy of your ticket, and you can also visit the{" "}
-                  <Link href="/tickets" className="underline font-semibold text-[#ffd166] hover:text-white">
-                    Tickets page
-                  </Link>{" "}
-                  anytime to access your ticket. You will need to show a ticketer your QR ticket at the door for entry.
+                  {session?.user ? (
+                    <>
+                      We emailed you a copy of your pass, and it&apos;s saved in your{" "}
+                      <Link href="/tickets" className="underline font-semibold text-[#ffd166] hover:text-white">
+                        My Tickets
+                      </Link>{" "}
+                      wallet. Show this QR code at the door for entry.
+                    </>
+                  ) : (
+                    <>
+                      Your QR pass is ready right here and a copy has been emailed to you —{" "}
+                      <strong className="text-white">no account needed!</strong> Screenshot or print this pass to show at the door.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="border-[#22b573]/50 bg-[#05051f]/60 text-[#f5f7ff] hover:bg-[#22b573]/20 font-semibold"
-              >
-                <Link href="/tickets">My Tickets</Link>
-              </Button>
+              {session?.user && (
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="border-[#22b573]/50 bg-[#05051f]/60 text-[#f5f7ff] hover:bg-[#22b573]/20 font-semibold"
+                >
+                  <Link href="/tickets">My Tickets</Link>
+                </Button>
+              )}
               <Button
                 onClick={handlePrint}
                 size="sm"
@@ -165,6 +186,33 @@ export function TicketClient({
               >
                 <Printer className="w-4 h-4 mr-1.5" /> Print
               </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Multi-ticket Order Switcher (so guests who bought 2+ tickets can view/print every QR pass without an account) */}
+        {siblingTickets.length > 1 && (
+          <div className="w-full max-w-2xl mb-5 rounded-2xl border border-[#20efe0]/35 bg-[#0c0c3f]/80 p-3.5 flex flex-wrap items-center justify-between gap-2.5 print:hidden">
+            <span className="text-xs font-bold text-[#20efe0]">
+              Your Order ({siblingTickets.length} Passes):
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {siblingTickets.map((sib, idx) => {
+                const isCurrent = sib.qrToken === ticket.qrToken
+                return (
+                  <Link
+                    key={sib.id}
+                    href={`/tickets/${sib.qrToken}${isNewPurchase ? "?purchased=1" : ""}`}
+                    className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors ${
+                      isCurrent
+                        ? "bg-[#ea6f2a] text-white shadow-sm"
+                        : "bg-[#05052d] border border-[#20205a] text-[#dbe0fb] hover:border-[#20efe0]/60"
+                    }`}
+                  >
+                    Pass {idx + 1} (#{sib.ticketNumber})
+                  </Link>
+                )
+              })}
             </div>
           </div>
         )}
@@ -404,6 +452,38 @@ export function TicketClient({
               venueAddress={event.venueAddress}
               compact
             />
+          </div>
+        )}
+
+        {/* Optional Free Account Prompt for Guest Ticket Buyers (Screen Only) */}
+        {!session?.user && (
+          <div className="w-full max-w-2xl mt-6 rounded-2xl border border-[#20205a] bg-[#0c0c3f]/75 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+            <div className="space-y-1">
+              <p className="text-sm font-extrabold text-white flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#ffd166] shrink-0" />
+                Save all your tickets in one place (Optional)
+              </p>
+              <p className="text-xs text-[#9a9fc4] leading-relaxed">
+                You don&apos;t need an account to use this pass. If you create a free StarCast account with the same email anytime, this ticket will automatically appear in your <strong className="text-[#dbe0fb]">My Tickets</strong> wallet.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                asChild
+                size="sm"
+                className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-extrabold rounded-xl h-9 px-3.5 text-xs"
+              >
+                <Link href="/signup?redirect=/tickets">Create Free Account</Link>
+              </Button>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="border-[#20205a] bg-[#05052d] text-[#dbe0fb] hover:bg-[#20205a]/60 rounded-xl h-9 px-3 text-xs"
+              >
+                <Link href="/login?redirect=/tickets">Sign In</Link>
+              </Button>
+            </div>
           </div>
         )}
 

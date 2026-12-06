@@ -690,6 +690,20 @@ export function EventBuyClient({
               </div>
             ) : (
               <form onSubmit={handleCheckout} className="space-y-4">
+                {!session?.user && (
+                  <div className="rounded-2xl border border-[#20efe0]/30 bg-[#05052d]/85 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#20efe0]">
+                      ✓ Fast Guest Checkout &bull; No Account Needed
+                    </span>
+                    <Link
+                      href={`/login?redirect=${encodeURIComponent(`/events/${event.id}`)}`}
+                      className="text-[11px] font-semibold text-[#ffd166] hover:text-white underline"
+                    >
+                      Have an account? Sign in
+                    </Link>
+                  </div>
+                )}
+
                 {error && (
                   <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs">
                     {error}
@@ -767,9 +781,13 @@ export function EventBuyClient({
                   )}
                 </Button>
 
-                <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-[#9a9fc4]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#20efe0]" />
-                  <span>Instant QR email delivery &bull; Saved to My Tickets</span>
+                <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-[#9a9fc4] text-center">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#20efe0] shrink-0" />
+                  <span>
+                    {session?.user
+                      ? "Instant QR email delivery • Saved to My Tickets"
+                      : "No account required • Instant QR pass on screen & emailed to you"}
+                  </span>
                 </div>
               </form>
             )}

@@ -1240,12 +1240,27 @@ export async function getTicketByToken(qrToken: string) {
 
     if (rows.length === 0) return null
     const row = rows[0]
+
+    // Fetch all passes from the same order so multi-ticket guest buyers can view/print every pass without needing an account
+    const siblingRows = await db
+      .select({
+        id: bandTicketInstances.id,
+        ticketNumber: bandTicketInstances.ticketNumber,
+        qrToken: bandTicketInstances.qrToken,
+        ticketTier: bandTicketInstances.ticketTier,
+        status: bandTicketInstances.status,
+      })
+      .from(bandTicketInstances)
+      .where(eq(bandTicketInstances.orderId, row.order.id))
+      .orderBy(asc(bandTicketInstances.ticketNumber))
+
     const { stripeTransferId: _st, platformTransferId: _pt, ownerUserId: _ou, ...safeEvent } = row.event
     return {
       instance: {
         ...row.instance,
         holderEmail: maskEmailForPublicDisplay(row.instance.holderEmail),
       },
+      siblingTickets: siblingRows,
       event: safeEvent,
       order: {
         id: row.order.id,

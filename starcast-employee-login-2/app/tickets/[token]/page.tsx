@@ -40,6 +40,7 @@ export default async function DigitalTicketPage({
   return (
     <TicketClient
       ticket={data.instance}
+      siblingTickets={data.siblingTickets || []}
       event={data.event}
       band={data.band}
       order={data.order}

@@ -10,7 +10,11 @@ import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { sendTicketConfirmationEmail } from "@/lib/email"
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
+const baseUrl = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_BASE_URL ||
+  "https://starcast.online"
+).replace(/\/$/, "")
 
 export type BuyTicketInput = {
   eventId: string
