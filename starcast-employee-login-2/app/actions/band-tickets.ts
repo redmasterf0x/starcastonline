@@ -17,6 +17,7 @@ import {
   resolveActiveDestinationStripeAccount,
   sweepMatureTicketEscrowsInternal,
 } from "@/lib/escrow-sweep"
+import { rollForwardRecurringEvents } from "@/lib/recurring-events"
 import { verifyAndFulfillTicketOrder } from "@/app/actions/ticket-purchase"
 import QRCode from "qrcode"
 import crypto from "crypto"
@@ -1142,6 +1143,7 @@ export async function getBandEvents(bandId: string) {
 /** Fetch active upcoming events for public display on a band page */
 export async function getPublicBandEvents(bandSlugOrId: string) {
   try {
+    await rollForwardRecurringEvents().catch(() => 0)
     // Find band by slug or ID
     const [band] = await db
       .select({ id: bands.id, name: bands.name, slug: bands.slug })
@@ -2706,11 +2708,14 @@ export async function getTicketSellerCentralData() {
           )
         : eq(bandEvents.ownerUserId, viewer.userId)
 
-    const myEvents = await db
-      .select()
-      .from(bandEvents)
-      .where(eventFilter)
-      .orderBy(desc(bandEvents.eventDate))
+    const myEvents = await (async () => {
+      await rollForwardRecurringEvents().catch(() => 0)
+      return db
+        .select()
+        .from(bandEvents)
+        .where(eventFilter)
+        .orderBy(desc(bandEvents.eventDate))
+    })()
 
     const myEventIds = myEvents.map((e) => e.id)
 

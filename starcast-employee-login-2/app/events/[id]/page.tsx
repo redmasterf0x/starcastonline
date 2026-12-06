@@ -5,6 +5,7 @@ import { bandEvents, bands } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { getViewerPermissions } from "@/lib/permissions"
 import { isAssignedEventScanner } from "@/app/actions/band-tickets"
+import { rollForwardRecurringEvents } from "@/lib/recurring-events"
 import { EventBuyClient } from "./event-buy-client"
 
 export const dynamic = "force-dynamic"
@@ -100,6 +101,7 @@ export default async function PublicEventPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  await rollForwardRecurringEvents().catch(() => 0)
   const [row] = await db
     .select({
       event: bandEvents,

@@ -11,6 +11,7 @@ import { Calendar, MapPin, ArrowRight, Music, QrCode, LogIn } from "lucide-react
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { getMyTicketHistory } from "@/app/actions/band-tickets"
+import { rollForwardRecurringEvents } from "@/lib/recurring-events"
 import { MyTicketsSection, type UserTicketItem, type UserOrderHistoryItem } from "./my-tickets-section"
 import { ApplyTicketingControl } from "./apply-ticketing-modal"
 
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
 }
 
 export default async function TicketsPage() {
+  await rollForwardRecurringEvents().catch(() => 0)
   const now = new Date()
   const session = await auth.api.getSession({ headers: await headers() }).catch(() => null)
 
