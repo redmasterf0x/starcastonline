@@ -48,6 +48,7 @@ import {
   Crown,
   Wine,
   Utensils,
+  Printer,
 } from "lucide-react"
 
 interface EventBuyClientProps {
@@ -309,16 +310,31 @@ export function EventBuyClient({
 
           <div className="flex flex-wrap items-center gap-2">
             {canScan && (
-              <Button
-                asChild
-                size="sm"
-                className="bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold rounded-xl h-9 px-3.5 text-xs"
-              >
-                <Link href={`/portal/events/${event.id}`}>
-                  <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                  Scan Tickets
-                </Link>
-              </Button>
+              <>
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-[#20efe0] hover:bg-[#19cbbd] text-[#05051f] font-extrabold rounded-xl h-9 px-3.5 text-xs"
+                >
+                  <Link href={`/portal/events/${event.id}`}>
+                    <QrCode className="w-3.5 h-3.5 mr-1.5" />
+                    Door Hub &amp; Sales
+                  </Link>
+                </Button>
+                {(event.status === "active" || event.status === "sold_out") && (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="border-[#20efe0]/40 bg-[#05052d] text-[#20efe0] hover:bg-[#20efe0]/15 font-bold rounded-xl h-9 px-3.5 text-xs"
+                  >
+                    <Link href={`/portal/events/${event.id}/print`}>
+                      <Printer className="w-3.5 h-3.5 mr-1.5" />
+                      Print Tickets
+                    </Link>
+                  </Button>
+                )}
+              </>
             )}
 
             {canEdit && (
