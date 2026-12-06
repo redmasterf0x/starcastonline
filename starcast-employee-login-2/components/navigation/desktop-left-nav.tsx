@@ -137,7 +137,10 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
       href: "/tickets",
       label: "Tickets",
       icon: Ticket,
-      active: currentPage === "/tickets" || currentPage?.startsWith("/tickets/"),
+      active:
+        currentPage === "/tickets" ||
+        currentPage?.startsWith("/tickets/") ||
+        currentPage?.startsWith("/events/"),
     },
     {
       href: "/quiz",

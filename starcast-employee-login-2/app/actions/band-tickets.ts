@@ -8,8 +8,38 @@ import { requireViewer, requireStaff, requireAdmin } from "@/lib/permissions"
 import { revalidatePath } from "next/cache"
 import { sendEventCancelledRefundEmail } from "@/lib/email"
 import { broadcastNewTicketNotification } from "@/app/actions/notifications"
-import { resolveSellerStripeStatusForUser, type SellerStripeStatus } from "@/app/actions/seller-stripe-connect"
+import {
+  resolveSellerStripeStatusInternal,
+  type SellerStripeStatus,
+} from "@/lib/seller-stripe-internal"
+import {
+  executeEscrowReleaseInternal,
+  resolveActiveDestinationStripeAccount,
+  sweepMatureTicketEscrowsInternal,
+} from "@/lib/escrow-sweep"
+import { verifyAndFulfillTicketOrder } from "@/app/actions/ticket-purchase"
+import QRCode from "qrcode"
 import crypto from "crypto"
+
+function isDoorCardSession(stripeSessionId: string | null | undefined): boolean {
+  return stripeSessionId === "card-door" || Boolean(stripeSessionId?.startsWith("card-door:"))
+}
+
+function isNonOnlineOrder(stripeSessionId: string | null | undefined): boolean {
+  return (
+    stripeSessionId === "cash-door" ||
+    stripeSessionId === "physical-print" ||
+    isDoorCardSession(stripeSessionId)
+  )
+}
+
+function maskEmailForPublicDisplay(email: string | null | undefined): string {
+  if (!email || !email.includes("@")) return ""
+  const [local, domain] = email.split("@")
+  if (!local) return `***@${domain}`
+  const prefix = local.slice(0, Math.min(2, local.length))
+  return `${prefix}***@${domain}`
+}
 
 export type EventCustomLink = {
   title: string
@@ -111,6 +141,12 @@ export async function applyForUserTicketing(input: { organizerName?: string; not
 
     const cleanOrg = input.organizerName?.trim() || profile.sellerOrganizerName || null
     const cleanNotes = input.notes?.trim() || null
+    if (!cleanOrg && !cleanNotes) {
+      return {
+        success: false,
+        error: "Please enter your organizer/promoter name or brief event details to apply.",
+      }
+    }
 
     await db
       .update(profiles)
@@ -139,21 +175,22 @@ export async function applyForBandTicketing(bandId: string, notes: string = "") 
     const rows = await db.select().from(bands).where(eq(bands.id, bandId)).limit(1)
     const band = rows[0]
     if (!band) return { success: false, error: "Band not found" }
-    if (band.ownerUserId !== viewer.userId && !viewer.isStaff) {
+    if (band.ownerUserId !== viewer.userId && !viewer.isAdmin) {
       return { success: false, error: "Unauthorized" }
     }
 
     await db
       .update(bands)
       .set({
-        ticketingStatus: "applied",
-        ticketingApplicationNotes: notes.trim() || null,
+        ticketingStatus: band.ticketingStatus === "approved" ? "approved" : "applied",
+        ticketingApplicationNotes: notes.trim() || band.ticketingApplicationNotes || null,
         ticketingAppliedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(eq(bands.id, bandId))
 
     revalidatePath("/portal")
+    revalidatePath("/tickets")
     revalidatePath("/tickets/seller-central")
     revalidatePath("/admin")
     return { success: true }
@@ -163,7 +200,7 @@ export async function applyForBandTicketing(bandId: string, notes: string = "") 
   }
 }
 
-/** Admin review: approve or reject a user's or band's ticketing application */
+/** Admin review: approve or reject a user's or band's ticketing application (Admin only) */
 export async function adminReviewTicketingApplication(
   id: string,
   approved: boolean,
@@ -171,7 +208,7 @@ export async function adminReviewTicketingApplication(
   applicationType: "user" | "band" = "band"
 ) {
   try {
-    await requireStaff()
+    await requireAdmin()
     const status = approved ? "approved" : "rejected"
 
     if (applicationType === "user") {
@@ -217,7 +254,7 @@ export async function adminReviewTicketingApplication(
 /** Admin list: retrieve all pending and reviewed ticketing applications (both standalone users and bands) */
 export async function adminListTicketingApplications() {
   try {
-    await requireStaff()
+    await requireAdmin()
 
     const [userRows, bandRows] = await Promise.all([
       db
@@ -345,7 +382,7 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
     }
 
     // Approved sellers MUST link their Stripe payout account in Seller Central before requesting an event/ticket
-    const stripeState = await resolveSellerStripeStatusForUser(viewer.userId)
+    const stripeState = await resolveSellerStripeStatusInternal(viewer.userId)
     const bandStripeActive = band?.stripeAccountStatus === "active" && Boolean(band?.stripeAccountId)
     if (stripeState.status !== "active" && !bandStripeActive) {
       return {
@@ -373,9 +410,22 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
         return { success: false, error: "Event end date & time must be after the start date & time." }
       }
     }
+    if (!viewer.isAdmin && eventEndDate.getTime() < Date.now()) {
+      return { success: false, error: "Event date & time cannot be set in the past." }
+    }
 
-    const totalInventory = Math.max(1, input.totalInventory || 20)
-    const priceCents = Math.max(0, input.priceCents || 0)
+    const rawTotalInv = Number(input.totalInventory)
+    const totalInventory = Number.isFinite(rawTotalInv)
+      ? Math.max(1, Math.min(50000, Math.floor(rawTotalInv)))
+      : 20
+    const rawPrice = Number(input.priceCents ?? 0)
+    const priceCents = Number.isFinite(rawPrice) ? Math.max(0, Math.round(rawPrice)) : 0
+    if (priceCents > 0 && priceCents < 50) {
+      return {
+        success: false,
+        error: "Ticket price must be Free ($0.00) or at least $0.50 USD (Stripe minimum).",
+      }
+    }
     const fallbackSellerName =
       viewerProfile?.sellerOrganizerName?.trim() ||
       `${viewerProfile?.firstName || ""} ${viewerProfile?.lastName || ""}`.trim() ||
@@ -433,6 +483,12 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
     const vipPriceCents = vipEnabled
       ? Math.max(0, Math.round(Number(input.vipPriceCents ?? 0)))
       : 0
+    if (vipEnabled && vipPriceCents > 0 && vipPriceCents < 50) {
+      return {
+        success: false,
+        error: "VIP ticket price must be Free ($0.00) or at least $0.50 USD.",
+      }
+    }
     const vipTableBarService = vipEnabled ? input.vipTableBarService !== false : false
     const vipFoodService = vipEnabled ? input.vipFoodService !== false : false
     const vipPerksNote = vipEnabled ? input.vipPerksNote?.trim() || null : null
@@ -602,7 +658,16 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
     const hasSoldTickets = soldCount > 0
 
     const nextPriceCents =
-      input.priceCents !== undefined ? Math.max(0, Math.round(input.priceCents)) : event.priceCents
+      input.priceCents !== undefined && Number.isFinite(Number(input.priceCents))
+        ? Math.max(0, Math.round(Number(input.priceCents)))
+        : event.priceCents
+
+    if (nextPriceCents > 0 && nextPriceCents < 50) {
+      return {
+        success: false,
+        error: "Ticket price must be Free ($0.00) or at least $0.50 USD.",
+      }
+    }
 
     if (hasSoldTickets && nextPriceCents !== event.priceCents) {
       return {
@@ -631,19 +696,42 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
         eventEndDate = parsedEnd
       }
     } else if (input.eventDate) {
-      eventEndDate = resolveEventEndDate(eventDate, event.eventEndDate)
+      eventEndDate = resolveEventEndDate(eventDate, undefined)
     }
 
     if (input.eventDate || input.eventEndDate || !escrowReleaseDate) {
-      escrowReleaseDate = new Date(eventEndDate.getTime() + 24 * 60 * 60 * 1000)
+      const candidateReleaseDate = new Date(eventEndDate.getTime() + 24 * 60 * 60 * 1000)
+      // Security: Prevent sellers from backdating an event with sold tickets to trigger premature escrow payout!
+      if (!viewer.isAdmin && hasSoldTickets) {
+        if (eventEndDate.getTime() < Date.now()) {
+          return {
+            success: false,
+            error: "Cannot move an event with sold tickets to a past date/time. Contact StarCast Admin if you need assistance.",
+          }
+        }
+        if (escrowReleaseDate && candidateReleaseDate.getTime() < escrowReleaseDate.getTime()) {
+          return {
+            success: false,
+            error: "Cannot move the event end time earlier once tickets have been sold (escrow hold protection).",
+          }
+        }
+      }
+      escrowReleaseDate = candidateReleaseDate
     }
 
     // If total inventory changed, ensure it never drops below already-sold tickets
     const generalSoldCount = Math.max(0, event.totalInventory - event.remainingInventory)
     let remainingInventory = event.remainingInventory
     let totalInventory = event.totalInventory
-    if (input.totalInventory !== undefined && input.totalInventory !== event.totalInventory) {
-      totalInventory = Math.max(Math.max(1, generalSoldCount), input.totalInventory)
+    if (
+      input.totalInventory !== undefined &&
+      Number.isFinite(Number(input.totalInventory)) &&
+      Math.floor(Number(input.totalInventory)) !== event.totalInventory
+    ) {
+      totalInventory = Math.max(
+        Math.max(1, generalSoldCount),
+        Math.min(50000, Math.floor(Number(input.totalInventory)))
+      )
       remainingInventory = Math.max(0, totalInventory - generalSoldCount)
     }
 
@@ -712,10 +800,10 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
         eventEndDate,
         doorsOpenTime: input.doorsOpenTime !== undefined ? input.doorsOpenTime : event.doorsOpenTime,
         startTime:
-          input.startTime !== undefined
-            ? input.startTime
-            : input.eventDate
-              ? formatCentralTimeShort(eventDate)
+          input.eventDate && eventDate.getTime() !== event.eventDate.getTime() && (!input.startTime || input.startTime === event.startTime)
+            ? formatCentralTimeShort(eventDate)
+            : input.startTime !== undefined
+              ? input.startTime
               : event.startTime,
         priceCents: nextPriceCents,
         totalInventory,
@@ -742,7 +830,9 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
             ? input.status
             : !viewer.isAdmin && event.status === "rejected"
               ? "pending_approval"
-              : event.status,
+              : event.status === "sold_out" && (remainingInventory > 0 || (vipEnabled && vipRemainingInventory > 0))
+                ? "active"
+                : event.status,
         escrowReleaseDate,
         updatedAt: new Date(),
       })
@@ -763,7 +853,7 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
   }
 }
 
-/** Cancel an event and mark for refund */
+/** Cancel an event and automatically refund all paid online ticket buyers via Stripe */
 export async function cancelBandEvent(eventId: string, reason?: string) {
   try {
     const viewer = await requireViewer()
@@ -773,8 +863,78 @@ export async function cancelBandEvent(eventId: string, reason?: string) {
     const band = event.bandId
       ? (await db.select().from(bands).where(eq(bands.id, event.bandId)).limit(1))[0] || null
       : null
-    if (!isEventOwner(event, band, viewer.userId) && !viewer.isStaff) {
+    if (!isEventOwner(event, band, viewer.userId) && !viewer.isAdmin) {
       return { success: false, error: "Unauthorized" }
+    }
+    if (event.escrowStatus === "released") {
+      return {
+        success: false,
+        error: "Cannot cancel an event after ticket payouts have already been disbursed.",
+      }
+    }
+
+    const paidOrders = await db
+      .select()
+      .from(bandTicketOrders)
+      .where(and(eq(bandTicketOrders.eventId, eventId), eq(bandTicketOrders.status, "paid")))
+
+    const organizerName = band?.name || event.organizerName || "StarCast Event"
+    for (const order of paidOrders) {
+      if (isNonOnlineOrder(order.stripeSessionId)) {
+        continue
+      }
+      if (order.totalCents > 0) {
+        let paymentIntentId = order.stripePaymentIntentId || null
+        if (!paymentIntentId && order.stripeSessionId?.startsWith("cs_")) {
+          const checkoutSession = await stripe.checkout.sessions.retrieve(order.stripeSessionId)
+          if (typeof checkoutSession.payment_intent === "string") {
+            paymentIntentId = checkoutSession.payment_intent
+          }
+        }
+        if (!paymentIntentId) {
+          return {
+            success: false,
+            error: `Cannot refund order ${order.id}: missing Stripe payment intent.`,
+          }
+        }
+        try {
+          await stripe.refunds.create({
+            payment_intent: paymentIntentId,
+            amount: order.totalCents,
+            reason: "requested_by_customer",
+            metadata: { event_id: event.id, order_id: order.id, reason: reason || "event_cancelled" },
+          })
+        } catch (refundErr: any) {
+          if (refundErr?.code !== "charge_already_refunded") {
+            return {
+              success: false,
+              error: `Stripe refund failed for ${order.buyerEmail}: ${refundErr?.message || "Unknown error"}`,
+            }
+          }
+        }
+        await db
+          .update(bandTicketOrders)
+          .set({ status: "refunded", updatedAt: new Date() })
+          .where(eq(bandTicketOrders.id, order.id))
+      } else {
+        await db
+          .update(bandTicketOrders)
+          .set({ status: "cancelled", updatedAt: new Date() })
+          .where(eq(bandTicketOrders.id, order.id))
+      }
+
+      if (order.buyerEmail && !order.buyerEmail.endsWith("@door.starcast.online") && !order.buyerEmail.endsWith("@print.starcast.online")) {
+        await sendEventCancelledRefundEmail({
+          to: order.buyerEmail,
+          buyerName: order.buyerName || "Ticket Holder",
+          organizerName,
+          eventTitle: event.title,
+          venueName: event.venueName,
+          eventDate: event.eventDate,
+          quantity: order.quantity,
+          refundAmountCents: order.totalCents,
+        })
+      }
     }
 
     await db
@@ -786,7 +946,6 @@ export async function cancelBandEvent(eventId: string, reason?: string) {
       })
       .where(eq(bandEvents.id, eventId))
 
-    // Mark all ticket instances as cancelled
     await db
       .update(bandTicketInstances)
       .set({
@@ -796,6 +955,10 @@ export async function cancelBandEvent(eventId: string, reason?: string) {
       .where(eq(bandTicketInstances.eventId, eventId))
 
     revalidatePath("/portal")
+    revalidatePath(`/events/${eventId}`)
+    revalidatePath("/tickets")
+    revalidatePath("/tickets/seller-central")
+    revalidatePath("/admin")
     if (band?.slug) revalidatePath(`/bands/${band.slug}`)
 
     return { success: true }
@@ -821,6 +984,12 @@ export async function deleteBandEvent(eventId: string) {
       return { success: false, error: "Unauthorized to delete this event." }
     }
 
+    if (event.escrowStatus === "released" && event.stripeTransferId) {
+      return {
+        success: false,
+        error: "Cannot delete an event after Stripe Connect ticket payouts have already been transferred.",
+      }
+    }
     if (event.escrowStatus === "released" && !viewer.isAdmin) {
       return {
         success: false,
@@ -840,9 +1009,10 @@ export async function deleteBandEvent(eventId: string) {
     let cashOrdersCount = 0
 
     for (const order of paidOrders) {
-      const isOfflineOrder =
-        order.stripeSessionId === "cash-door" || order.stripeSessionId === "physical-print"
-      if (isOfflineOrder) {
+      if (order.stripeSessionId === "physical-print") {
+        continue
+      }
+      if (order.stripeSessionId === "cash-door" || isDoorCardSession(order.stripeSessionId)) {
         cashOrdersCount += 1
         continue
       }
@@ -947,9 +1117,15 @@ export async function deleteBandEvent(eventId: string) {
   }
 }
 
-/** Fetch all events for a specific band (portal view) */
+/** Fetch all events for a specific band (portal view — owner or admin only) */
 export async function getBandEvents(bandId: string) {
   try {
+    const viewer = await requireViewer()
+    const [band] = await db.select().from(bands).where(eq(bands.id, bandId)).limit(1)
+    if (!band || (band.ownerUserId !== viewer.userId && !viewer.isAdmin)) {
+      return []
+    }
+
     const rows = await db
       .select()
       .from(bandEvents)
@@ -999,23 +1175,32 @@ export async function getPublicBandEvents(bandSlugOrId: string) {
   }
 }
 
-/** Fetch single event details */
+/** Fetch single event details (sanitized public fields) */
 export async function getBandEventById(eventId: string) {
   try {
     const [event] = await db
       .select({
         event: bandEvents,
-        band: bands,
+        band: {
+          id: bands.id,
+          name: bands.name,
+          slug: bands.slug,
+          logoUrl: bands.logoUrl,
+          type: bands.type,
+        },
       })
       .from(bandEvents)
       .leftJoin(bands, eq(bands.id, bandEvents.bandId))
       .where(eq(bandEvents.id, eventId))
       .limit(1)
 
-    if (!event) return null
+    if (!event || event.event.status === "pending_approval" || event.event.status === "rejected") {
+      return null
+    }
 
+    const { stripeTransferId: _st, platformTransferId: _pt, ownerUserId: _ou, ...publicEvent } = event.event
     return {
-      ...event.event,
+      ...publicEvent,
       band: event.band,
     }
   } catch (err: any) {
@@ -1028,14 +1213,20 @@ export async function getBandEventById(eventId: string) {
 // 3. Ticket Instances, Printable Ticket Data & Door Scanner
 // ---------------------------------------------------------------------------
 
-/** Get printable ticket data by its unique QR verification token */
+/** Get printable ticket data by its unique QR verification token (redacts internal Stripe IDs & masks email) */
 export async function getTicketByToken(qrToken: string) {
   try {
     const rows = await db
       .select({
         instance: bandTicketInstances,
         event: bandEvents,
-        band: bands,
+        band: {
+          id: bands.id,
+          name: bands.name,
+          slug: bands.slug,
+          logoUrl: bands.logoUrl,
+          type: bands.type,
+        },
         order: bandTicketOrders,
       })
       .from(bandTicketInstances)
@@ -1047,10 +1238,22 @@ export async function getTicketByToken(qrToken: string) {
 
     if (rows.length === 0) return null
     const row = rows[0]
+    const { stripeTransferId: _st, platformTransferId: _pt, ownerUserId: _ou, ...safeEvent } = row.event
     return {
-      instance: row.instance,
-      event: row.event,
-      order: row.order,
+      instance: {
+        ...row.instance,
+        holderEmail: maskEmailForPublicDisplay(row.instance.holderEmail),
+      },
+      event: safeEvent,
+      order: {
+        id: row.order.id,
+        ticketTier: row.order.ticketTier,
+        quantity: row.order.quantity,
+        unitPriceCents: row.order.unitPriceCents,
+        totalCents: row.order.totalCents,
+        status: row.order.status,
+        createdAt: row.order.createdAt,
+      },
       band: row.band || {
         id: "",
         name: row.event.organizerName || "StarCast Event",
@@ -1075,7 +1278,7 @@ export async function getEventTicketGuestlist(eventId: string) {
     const band = event.bandId
       ? (await db.select().from(bands).where(eq(bands.id, event.bandId)).limit(1))[0] || null
       : null
-    if (!isEventOwner(event, band, viewer.userId) && !viewer.isStaff) {
+    if (!isEventOwner(event, band, viewer.userId) && !viewer.isAdmin) {
       return { success: false, error: "Unauthorized" }
     }
 
@@ -1122,7 +1325,7 @@ export async function addEventScannerByEmail(eventId: string, email: string) {
   try {
     const viewer = await requireViewer()
     const cleanEmail = email.trim().toLowerCase()
-    if (!cleanEmail || !cleanEmail.includes("@")) {
+    if (!cleanEmail || !/^[^\s@%_]+@[^\s@%_]+\.[^\s@%_]+$/.test(cleanEmail)) {
       return { success: false, error: "Please enter a valid email address." }
     }
 
@@ -1139,7 +1342,7 @@ export async function addEventScannerByEmail(eventId: string, email: string) {
     const [registeredUser] = await db
       .select({ id: user.id, email: user.email, name: user.name })
       .from(user)
-      .where(ilike(user.email, cleanEmail))
+      .where(sql`lower(${user.email}) = ${cleanEmail}`)
       .limit(1)
 
     if (!registeredUser) {
@@ -1216,8 +1419,8 @@ export async function getEventScannerData(eventId: string) {
 
     const isCreator = isEventOwner(event, band, viewer.userId)
     const isAssigned = await isAssignedEventScanner(eventId, viewer.userId)
-    if (!isCreator && !viewer.isStaff && !isAssigned) {
-      return { success: false, error: "Unauthorized to manage or scan for this event" }
+    if (!isCreator && !viewer.isAdmin && !isAssigned) {
+      return { success: false, error: "Forbidden: Not authorized to manage or scan for this event" }
     }
 
     const fallbackBand = band || {
@@ -1230,13 +1433,44 @@ export async function getEventScannerData(eventId: string) {
 
     const canEdit = isCreator || viewer.isAdmin
     const canManageScanners = isCreator || viewer.isAdmin
-    const isScannerOnly = isAssigned && !isCreator && !viewer.isStaff
+    const isScannerOnly = isAssigned && !isCreator && !viewer.isAdmin
 
-    const instances = await db
+    // Reconcile any recently paid in-person door card Stripe checkouts before loading guest list & door totals
+    try {
+      const pendingDoorCardOrders = await db
+        .select({ stripeSessionId: bandTicketOrders.stripeSessionId })
+        .from(bandTicketOrders)
+        .where(
+          and(
+            eq(bandTicketOrders.eventId, eventId),
+            eq(bandTicketOrders.status, "pending"),
+            sql`${bandTicketOrders.stripeSessionId} LIKE 'card-door:cs_%'`
+          )
+        )
+        .limit(6)
+      for (const p of pendingDoorCardOrders) {
+        if (p.stripeSessionId) {
+          await verifyAndFulfillDoorCardSale(p.stripeSessionId, { skipRevalidate: true }).catch(() => {})
+        }
+      }
+    } catch {
+      // Non-fatal reconciliation
+    }
+
+    const rawInstances = await db
       .select()
       .from(bandTicketInstances)
       .where(eq(bandTicketInstances.eventId, eventId))
       .orderBy(asc(bandTicketInstances.ticketNumber))
+
+    // Security: Door-only helpers never receive raw QR tokens or unmasked attendee emails
+    const instances = isScannerOnly
+      ? rawInstances.map((inst) => ({
+          ...inst,
+          qrToken: "",
+          holderEmail: maskEmailForPublicDisplay(inst.holderEmail),
+        }))
+      : rawInstances
 
     let scanners: Array<{ id: string; userId: string; email: string; name: string | null; createdAt: Date }> = []
     if (canManageScanners) {
@@ -1255,35 +1489,45 @@ export async function getEventScannerData(eventId: string) {
       scanners = scannerRows
     }
 
-    let cashOrders: Array<{
-      id: string
-      buyerName: string
-      quantity: number
-      unitPriceCents: number
-      totalCents: number
-      createdAt: Date
-    }> = []
-    cashOrders = await db
+    const rawDoorOrders = await db
       .select({
         id: bandTicketOrders.id,
         buyerName: bandTicketOrders.buyerName,
         quantity: bandTicketOrders.quantity,
         unitPriceCents: bandTicketOrders.unitPriceCents,
         totalCents: bandTicketOrders.totalCents,
+        stripeSessionId: bandTicketOrders.stripeSessionId,
         createdAt: bandTicketOrders.createdAt,
       })
       .from(bandTicketOrders)
       .where(
         and(
           eq(bandTicketOrders.eventId, eventId),
-          eq(bandTicketOrders.stripeSessionId, "cash-door"),
-          eq(bandTicketOrders.status, "paid")
+          eq(bandTicketOrders.status, "paid"),
+          sql`(${bandTicketOrders.stripeSessionId} = 'cash-door' OR ${bandTicketOrders.stripeSessionId} = 'card-door' OR ${bandTicketOrders.stripeSessionId} LIKE 'card-door:%')`
         )
       )
       .orderBy(desc(bandTicketOrders.createdAt))
 
-    const cashTicketsCount = cashOrders.reduce((sum, o) => sum + (o.quantity || 0), 0)
-    const cashTotalCents = cashOrders.reduce((sum, o) => sum + (o.totalCents || 0), 0)
+    const doorOrders = rawDoorOrders.map((o) => ({
+      id: o.id,
+      buyerName: o.buyerName,
+      quantity: o.quantity,
+      unitPriceCents: o.unitPriceCents,
+      totalCents: o.totalCents,
+      paymentMethod: isDoorCardSession(o.stripeSessionId) ? ("in_person_card" as const) : ("cash" as const),
+      createdAt: o.createdAt,
+    }))
+
+    const cashOnlyOrders = doorOrders.filter((o) => o.paymentMethod === "cash")
+    const cardOnlyOrders = doorOrders.filter((o) => o.paymentMethod === "in_person_card")
+
+    const cashTicketsCount = cashOnlyOrders.reduce((sum, o) => sum + (o.quantity || 0), 0)
+    const cashTotalCents = cashOnlyOrders.reduce((sum, o) => sum + (o.totalCents || 0), 0)
+    const cardTicketsCount = cardOnlyOrders.reduce((sum, o) => sum + (o.quantity || 0), 0)
+    const cardTotalCents = cardOnlyOrders.reduce((sum, o) => sum + (o.totalCents || 0), 0)
+    const inPersonTicketsCount = cashTicketsCount + cardTicketsCount
+    const inPersonTotalCents = cashTotalCents + cardTotalCents
 
     return {
       success: true,
@@ -1294,11 +1538,25 @@ export async function getEventScannerData(eventId: string) {
       canManageScanners,
       isScannerOnly,
       scanners,
-      cashSales: {
-        ticketsCount: cashTicketsCount,
-        totalCents: cashTotalCents,
-        orders: cashOrders,
-      },
+      cashSales: isScannerOnly
+        ? {
+            ticketsCount: cashTicketsCount,
+            totalCents: 0,
+            cardTicketsCount,
+            cardTotalCents: 0,
+            inPersonTicketsCount,
+            inPersonTotalCents: 0,
+            orders: [],
+          }
+        : {
+            ticketsCount: cashTicketsCount,
+            totalCents: cashTotalCents,
+            cardTicketsCount,
+            cardTotalCents,
+            inPersonTicketsCount,
+            inPersonTotalCents,
+            orders: doorOrders,
+          },
     }
   } catch (err: any) {
     console.error("getEventScannerData error:", err)
@@ -1348,17 +1606,17 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
     }
 
     const isAssigned = await isAssignedEventScanner(ticket.event.id, viewer.userId)
-    if (!isEventOwner(ticket.event, ticket.band, viewer.userId) && !viewer.isStaff && !isAssigned) {
+    if (!isEventOwner(ticket.event, ticket.band, viewer.userId) && !viewer.isAdmin && !isAssigned) {
       return { success: false, error: "Unauthorized to check in tickets for this event" }
     }
 
-    if (ticket.event.status !== "active" && ticket.event.status !== "sold_out") {
+    if (ticket.event.status === "pending_approval" || ticket.event.status === "cancelled") {
       return {
         success: false,
         error:
           ticket.event.status === "pending_approval"
             ? "This event is still awaiting StarCast Admin approval and cannot check in tickets yet."
-            : `This event is ${ticket.event.status} and cannot check in tickets.`,
+            : "This event has been cancelled and tickets are no longer valid.",
       }
     }
 
@@ -1381,6 +1639,7 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
       }
     }
 
+    // Atomic check-in guard: only transitions 'valid' -> 'checked_in' so two scanners never both flash green!
     const [updated] = await db
       .update(bandTicketInstances)
       .set({
@@ -1389,8 +1648,25 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
         checkedInByUserId: viewer.userId,
         updatedAt: new Date(),
       })
-      .where(eq(bandTicketInstances.id, ticket.instance.id))
+      .where(and(eq(bandTicketInstances.id, ticket.instance.id), eq(bandTicketInstances.status, "valid")))
       .returning()
+
+    if (!updated) {
+      const [latest] = await db
+        .select()
+        .from(bandTicketInstances)
+        .where(eq(bandTicketInstances.id, ticket.instance.id))
+        .limit(1)
+      return {
+        success: false,
+        alreadyCheckedIn: latest?.status === "checked_in",
+        error:
+          latest?.status === "checked_in" && latest.checkedInAt
+            ? `Ticket #${ticket.instance.ticketNumber} was just scanned moments ago at ${new Date(latest.checkedInAt).toLocaleTimeString()}!`
+            : `Ticket #${ticket.instance.ticketNumber} is no longer valid.`,
+        ticket: latest || ticket.instance,
+      }
+    }
 
     revalidatePath("/portal")
     revalidatePath(`/portal/events/${ticket.event.id}`)
@@ -1411,8 +1687,154 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
   }
 }
 
-/** Record a cash ticket sale at the door (creator, staff, or assigned door scanner for that event) */
+/** Record an in-person door ticket sale — either Cash or External Card Terminal (Square/Clover/Tap-to-Pay) — strictly excluded from online ticket sales */
 export async function recordDoorCashSale({
+  eventId,
+  quantity,
+  customTotalCents,
+  guestName,
+  paymentMethod = "cash",
+}: {
+  eventId: string
+  quantity: number
+  customTotalCents?: number
+  guestName?: string
+  paymentMethod?: "cash" | "in_person_card"
+}) {
+  try {
+    const viewer = await requireViewer()
+    const qty = Math.max(1, Math.min(50, Math.floor(quantity || 1)))
+    const isCard = paymentMethod === "in_person_card"
+
+    const [event] = await db.select().from(bandEvents).where(eq(bandEvents.id, eventId)).limit(1)
+    if (!event) return { success: false, error: "Event not found" }
+
+    const band = event.bandId
+      ? (await db.select().from(bands).where(eq(bands.id, event.bandId)).limit(1))[0] || null
+      : null
+
+    const isCreator = isEventOwner(event, band, viewer.userId)
+    const isAssigned = await isAssignedEventScanner(eventId, viewer.userId)
+    if (!isCreator && !viewer.isAdmin && !isAssigned) {
+      return { success: false, error: "Unauthorized to record door sales for this event" }
+    }
+    const isScannerOnly = isAssigned && !isCreator && !viewer.isAdmin
+
+    if (event.status !== "active" && event.status !== "sold_out") {
+      return {
+        success: false,
+        error:
+          event.status === "pending_approval"
+            ? "This event must be approved by StarCast Admin before door sales can be recorded."
+            : `Cannot record door sales while event status is ${event.status}.`,
+      }
+    }
+
+    if (event.remainingInventory < qty) {
+      return {
+        success: false,
+        error:
+          event.remainingInventory <= 0
+            ? "No remaining tickets left in inventory."
+            : `Only ${event.remainingInventory} ticket(s) remaining.`,
+      }
+    }
+
+    const [updatedEvent] = await db
+      .update(bandEvents)
+      .set({
+        remainingInventory: sql`${bandEvents.remainingInventory} - ${qty}`,
+        status: sql`CASE WHEN (${bandEvents.remainingInventory} - ${qty}) <= 0 AND (NOT ${bandEvents.vipEnabled} OR ${bandEvents.vipRemainingInventory} <= 0) THEN 'sold_out' ELSE ${bandEvents.status} END`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(bandEvents.id, event.id),
+          sql`${bandEvents.remainingInventory} >= ${qty}`
+        )
+      )
+      .returning()
+
+    if (!updatedEvent) {
+      return { success: false, error: "Not enough tickets remaining." }
+    }
+
+    const unitPriceCents = event.priceCents || 0
+    // Security: Door-only helpers cannot override customTotalCents (e.g. $0) to drain event inventory
+    const totalCents =
+      !isScannerOnly && customTotalCents !== undefined && Number.isFinite(customTotalCents) && customTotalCents >= 0
+        ? Math.round(customTotalCents)
+        : unitPriceCents * qty
+
+    const holderLabel = guestName?.trim() || (isCard ? "Door Card Guest" : "Door Cash Guest")
+    const doorEmail = isCard ? "card@door.starcast.online" : "cash@door.starcast.online"
+    const doorSessionMarker = isCard ? "card-door" : "cash-door"
+
+    const [order] = await db
+      .insert(bandTicketOrders)
+      .values({
+        eventId: event.id,
+        bandId: band?.id || null,
+        buyerUserId: viewer.userId,
+        buyerEmail: doorEmail,
+        buyerName: holderLabel,
+        quantity: qty,
+        unitPriceCents: qty > 0 ? Math.round(totalCents / qty) : unitPriceCents,
+        totalCents,
+        platformFeeCents: 0,
+        stripeSessionId: doorSessionMarker,
+        status: "paid",
+      })
+      .returning()
+
+    const [{ maxNum: baseMaxNum }] = await db
+      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
+      .from(bandTicketInstances)
+      .where(eq(bandTicketInstances.eventId, event.id))
+
+    const instancesToInsert = []
+    for (let i = 0; i < qty; i++) {
+      instancesToInsert.push({
+        orderId: order.id,
+        eventId: event.id,
+        bandId: band?.id || null,
+        ticketNumber: (baseMaxNum || 0) + i + 1,
+        qrToken: crypto.randomUUID(),
+        holderName: holderLabel,
+        holderEmail: doorEmail,
+        status: "checked_in" as const,
+        checkedInAt: new Date(),
+        checkedInByUserId: viewer.userId,
+      })
+    }
+
+    await db.insert(bandTicketInstances).values(instancesToInsert)
+
+    revalidatePath(`/portal/events/${eventId}`)
+    revalidatePath("/portal")
+    revalidatePath(`/events/${eventId}`)
+    revalidatePath("/tickets")
+    revalidatePath("/tickets/seller-central")
+
+    return {
+      success: true,
+      order,
+      ticketsSold: qty,
+      totalCents,
+      paymentMethod: isCard ? ("in_person_card" as const) : ("cash" as const),
+    }
+  } catch (err: any) {
+    console.error("recordDoorCashSale error:", err)
+    return { success: false, error: err?.message || "Failed to record door sale" }
+  }
+}
+
+/**
+ * Create an In-Person Credit Card Checkout / Walk-Up QR session at the door.
+ * - Strictly tagged as `card-door:<cs_id>` (`sale_channel: "in_person_card"`) so it NEVER counts toward Online Ticket Sales.
+ * - $0 StarCast platform fee; 100% of net card proceeds transfer directly to the seller's Stripe Connect account immediately upon payment (no 24h online escrow hold).
+ */
+export async function createDoorCardCheckout({
   eventId,
   quantity,
   customTotalCents,
@@ -1436,17 +1858,18 @@ export async function recordDoorCashSale({
 
     const isCreator = isEventOwner(event, band, viewer.userId)
     const isAssigned = await isAssignedEventScanner(eventId, viewer.userId)
-    if (!isCreator && !viewer.isStaff && !isAssigned) {
-      return { success: false, error: "Unauthorized to record cash sales for this event" }
+    if (!isCreator && !viewer.isAdmin && !isAssigned) {
+      return { success: false, error: "Unauthorized to charge door cards for this event" }
     }
+    const isScannerOnly = isAssigned && !isCreator && !viewer.isAdmin
 
     if (event.status !== "active" && event.status !== "sold_out") {
       return {
         success: false,
         error:
           event.status === "pending_approval"
-            ? "This event must be approved by StarCast Admin before door sales can be recorded."
-            : `Cannot record cash sales while event status is ${event.status}.`,
+            ? "This event must be approved by StarCast Admin before door card payments can be accepted."
+            : `Cannot accept door card payments while event status is ${event.status}.`,
       }
     }
 
@@ -1460,87 +1883,361 @@ export async function recordDoorCashSale({
       }
     }
 
-    const [updatedEvent] = await db
-      .update(bandEvents)
-      .set({
-        remainingInventory: sql`${bandEvents.remainingInventory} - ${qty}`,
-        status: sql`CASE WHEN ${bandEvents.remainingInventory} - ${qty} <= 0 THEN 'sold_out' ELSE ${bandEvents.status} END`,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(bandEvents.id, event.id),
-          sql`${bandEvents.remainingInventory} >= ${qty}`
-        )
-      )
-      .returning()
-
-    if (!updatedEvent) {
-      return { success: false, error: "Not enough tickets remaining." }
-    }
-
     const unitPriceCents = event.priceCents || 0
     const totalCents =
-      customTotalCents !== undefined && customTotalCents >= 0
+      !isScannerOnly && customTotalCents !== undefined && Number.isFinite(customTotalCents) && customTotalCents >= 0
         ? Math.round(customTotalCents)
         : unitPriceCents * qty
 
-    const holderLabel = guestName?.trim() || "Door Cash Guest"
+    if (totalCents < 50) {
+      return {
+        success: false,
+        error:
+          totalCents === 0
+            ? "Free $0 door entries do not require a card charge — use Log External Card / Cash Sale instead."
+            : "Stripe requires a minimum card charge of $0.50 USD.",
+      }
+    }
 
-    const [order] = await db
+    const destinationStripeAccountId = await resolveActiveDestinationStripeAccount(
+      band,
+      event.ownerUserId || band?.ownerUserId || null
+    )
+    if (!destinationStripeAccountId) {
+      return {
+        success: false,
+        error:
+          "The event organizer must finish connecting Stripe Payouts in Seller Central to charge cards directly in StarCast (or use 'Log Card Reader Sale' for an external Square/Clover terminal).",
+      }
+    }
+
+    const holderLabel = guestName?.trim() || "Door Card Guest"
+    const organizerLabel = band?.name || event.organizerName || "StarCast Event"
+    const baseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXT_PUBLIC_BASE_URL ||
+      "https://starcast.online"
+    ).replace(/\/$/, "")
+
+    const [pendingOrder] = await db
       .insert(bandTicketOrders)
       .values({
         eventId: event.id,
         bandId: band?.id || null,
         buyerUserId: viewer.userId,
-        buyerEmail: "cash@door.starcast.online",
+        buyerEmail: "card@door.starcast.online",
         buyerName: holderLabel,
         quantity: qty,
         unitPriceCents: qty > 0 ? Math.round(totalCents / qty) : unitPriceCents,
         totalCents,
         platformFeeCents: 0,
-        stripeSessionId: "cash-door",
-        status: "paid",
+        status: "pending",
       })
       .returning()
 
-    const [{ maxNum: baseMaxNum }] = await db
-      .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
-      .from(bandTicketInstances)
-      .where(eq(bandTicketInstances.eventId, event.id))
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: totalCents,
+            product_data: {
+              name: `In-Person Door Entry (${qty}x): ${event.title}`,
+              description: `${organizerLabel} • ${event.venueName} • Walk-Up Door Card Payment`,
+            },
+          },
+        },
+      ],
+      metadata: {
+        order_id: pendingOrder.id,
+        event_id: event.id,
+        band_id: band?.id || "",
+        quantity: String(qty),
+        buyer_name: holderLabel,
+        sale_channel: "in_person_card",
+      },
+      payment_intent_data: {
+        metadata: {
+          order_id: pendingOrder.id,
+          event_id: event.id,
+          band_id: band?.id || "",
+          quantity: String(qty),
+          buyer_name: holderLabel,
+          sale_channel: "in_person_card",
+        },
+      },
+      success_url: `${baseUrl}/portal/events/${event.id}?door_card_session={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/portal/events/${event.id}?door_card_cancelled=1`,
+    })
 
-    const instancesToInsert = []
-    for (let i = 0; i < qty; i++) {
-      instancesToInsert.push({
-        orderId: order.id,
-        eventId: event.id,
-        bandId: band?.id || null,
-        ticketNumber: (baseMaxNum || 0) + i + 1,
-        qrToken: crypto.randomUUID(),
-        holderName: holderLabel,
-        holderEmail: "cash@door.starcast.online",
-        status: "checked_in" as const,
-        checkedInAt: new Date(),
-        checkedInByUserId: viewer.userId,
-      })
+    await db
+      .update(bandTicketOrders)
+      .set({ stripeSessionId: `card-door:${session.id}` })
+      .where(eq(bandTicketOrders.id, pendingOrder.id))
+
+    if (!session.url) {
+      return { success: false, error: "Failed to generate Stripe Checkout link." }
     }
 
-    await db.insert(bandTicketInstances).values(instancesToInsert)
-
-    revalidatePath(`/portal/events/${eventId}`)
-    revalidatePath("/portal")
-    revalidatePath(`/events/${eventId}`)
-    revalidatePath("/tickets")
+    const qrDataUrl = await QRCode.toDataURL(session.url, {
+      width: 320,
+      margin: 2,
+      color: {
+        dark: "#090b10",
+        light: "#ffffff",
+      },
+    })
 
     return {
       success: true,
-      order,
-      ticketsSold: qty,
+      orderId: pendingOrder.id,
+      sessionId: session.id,
+      checkoutUrl: session.url,
+      qrDataUrl,
+      quantity: qty,
       totalCents,
+      guestName: holderLabel,
     }
   } catch (err: any) {
-    console.error("recordDoorCashSale error:", err)
-    return { success: false, error: err?.message || "Failed to record door cash sale" }
+    console.error("createDoorCardCheckout error:", err)
+    return { success: false, error: err?.message || "Failed to start in-person card checkout" }
+  }
+}
+
+/**
+ * Verify a paid In-Person Door Card Checkout session, atomically mint checked-in door tickets,
+ * and transfer 100% of net card proceeds directly to the seller's Stripe Connect account immediately.
+ */
+export async function verifyAndFulfillDoorCardSale(
+  rawSessionId: string,
+  options?: { skipRevalidate?: boolean }
+) {
+  try {
+    const viewer = await requireViewer()
+    const cleanSessionId = (rawSessionId || "").trim().replace(/^card-door:/, "")
+    if (!cleanSessionId.startsWith("cs_")) {
+      return { success: false, error: "Invalid door card session ID" }
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(cleanSessionId)
+    if (session.metadata?.sale_channel !== "in_person_card") {
+      return { success: false, error: "Not an in-person door card checkout session" }
+    }
+
+    const orderId = session.metadata?.order_id
+    if (!orderId) return { success: false, error: "Order ID missing from session" }
+
+    const [existingOrder] = await db
+      .select()
+      .from(bandTicketOrders)
+      .where(eq(bandTicketOrders.id, orderId))
+      .limit(1)
+
+    if (!existingOrder) return { success: false, error: "Door card order not found" }
+
+    const [event] = await db
+      .select()
+      .from(bandEvents)
+      .where(eq(bandEvents.id, existingOrder.eventId))
+      .limit(1)
+    if (!event) return { success: false, error: "Event not found" }
+
+    const band = event.bandId
+      ? (await db.select().from(bands).where(eq(bands.id, event.bandId)).limit(1))[0] || null
+      : null
+
+    const isCreator = isEventOwner(event, band, viewer.userId)
+    const isAssigned = await isAssignedEventScanner(event.id, viewer.userId)
+    if (!isCreator && !viewer.isAdmin && !isAssigned) {
+      return { success: false, error: "Unauthorized" }
+    }
+
+    if (session.payment_status !== "paid") {
+      return {
+        success: false,
+        pending: true,
+        paymentStatus: session.payment_status,
+      }
+    }
+
+    const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null
+
+    const txOutcome = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${existingOrder.eventId}))`)
+
+      if (existingOrder.status === "paid") {
+        const instances = await tx
+          .select()
+          .from(bandTicketInstances)
+          .where(eq(bandTicketInstances.orderId, existingOrder.id))
+        return { alreadyFulfilled: true as const, instances, soldOutOverflow: false }
+      }
+
+      const [claimedOrder] = await tx
+        .update(bandTicketOrders)
+        .set({
+          status: "paid",
+          stripeSessionId: `card-door:${cleanSessionId}`,
+          stripePaymentIntentId: paymentIntentId,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(bandTicketOrders.id, existingOrder.id), eq(bandTicketOrders.status, "pending")))
+        .returning()
+
+      if (!claimedOrder) {
+        const instances = await tx
+          .select()
+          .from(bandTicketInstances)
+          .where(eq(bandTicketInstances.orderId, existingOrder.id))
+        return { alreadyFulfilled: true as const, instances, soldOutOverflow: false }
+      }
+
+      const [currentEvent] = await tx
+        .select()
+        .from(bandEvents)
+        .where(eq(bandEvents.id, claimedOrder.eventId))
+        .limit(1)
+
+      if (!currentEvent || currentEvent.status === "cancelled" || currentEvent.remainingInventory < claimedOrder.quantity) {
+        await tx
+          .update(bandTicketOrders)
+          .set({ status: "refunded", updatedAt: new Date() })
+          .where(eq(bandTicketOrders.id, claimedOrder.id))
+        return { alreadyFulfilled: false as const, instances: [], soldOutOverflow: true }
+      }
+
+      await tx
+        .update(bandEvents)
+        .set({
+          remainingInventory: sql`${bandEvents.remainingInventory} - ${claimedOrder.quantity}`,
+          status: sql`CASE WHEN (${bandEvents.remainingInventory} - ${claimedOrder.quantity}) <= 0 AND (NOT ${bandEvents.vipEnabled} OR ${bandEvents.vipRemainingInventory} <= 0) THEN 'sold_out' ELSE ${bandEvents.status} END`,
+          updatedAt: new Date(),
+        })
+        .where(eq(bandEvents.id, claimedOrder.eventId))
+
+      const [{ maxNum }] = await tx
+        .select({ maxNum: sql<number>`COALESCE(MAX(${bandTicketInstances.ticketNumber}), 0)::int` })
+        .from(bandTicketInstances)
+        .where(eq(bandTicketInstances.eventId, claimedOrder.eventId))
+
+      const instancesToInsert = []
+      for (let i = 0; i < claimedOrder.quantity; i++) {
+        instancesToInsert.push({
+          orderId: claimedOrder.id,
+          eventId: claimedOrder.eventId,
+          bandId: claimedOrder.bandId,
+          ticketNumber: (maxNum || 0) + i + 1,
+          qrToken: crypto.randomUUID(),
+          holderName: claimedOrder.buyerName || "Door Card Guest",
+          holderEmail: "card@door.starcast.online",
+          status: "checked_in" as const,
+          checkedInAt: new Date(),
+          checkedInByUserId: viewer.userId,
+        })
+      }
+
+      const inserted = await tx.insert(bandTicketInstances).values(instancesToInsert).returning()
+      return { alreadyFulfilled: false as const, instances: inserted, soldOutOverflow: false }
+    })
+
+    if (txOutcome.soldOutOverflow) {
+      if (paymentIntentId) {
+        await stripe.refunds
+          .create({
+            payment_intent: paymentIntentId,
+            reason: "requested_by_customer",
+            metadata: { order_id: existingOrder.id, reason: "door_sold_out_race" },
+          })
+          .catch((e) => console.error("Auto-refund door card race error:", e))
+      }
+      return {
+        success: false,
+        error: "Event capacity was just reached — this card payment has been automatically refunded.",
+      }
+    }
+
+    // Immediate direct payout to seller's Stripe Connect account ($0 StarCast fee, bypasses 24h online escrow)
+    if (paymentIntentId && existingOrder.totalCents > 0) {
+      try {
+        const destinationStripeAccountId = await resolveActiveDestinationStripeAccount(
+          band,
+          event.ownerUserId || band?.ownerUserId || null
+        )
+        if (destinationStripeAccountId) {
+          const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
+            expand: ["latest_charge.balance_transaction"],
+          })
+          const latestCharge = pi.latest_charge as any
+          let chargeId: string | null = null
+          let chargeNetAfterStripeFee: number | null = null
+
+          if (latestCharge && typeof latestCharge === "object") {
+            chargeId = latestCharge.id || null
+            const bt = latestCharge.balance_transaction
+            if (bt && typeof bt === "object" && typeof bt.net === "number") {
+              chargeNetAfterStripeFee = bt.net
+            }
+          } else if (typeof latestCharge === "string") {
+            chargeId = latestCharge
+          }
+
+          const transferAmount =
+            chargeNetAfterStripeFee !== null && chargeNetAfterStripeFee > 0
+              ? chargeNetAfterStripeFee
+              : Math.max(0, existingOrder.totalCents - (Math.round(existingOrder.totalCents * 0.029) + 30))
+
+          if (transferAmount > 0) {
+            await stripe.transfers.create(
+              {
+                amount: transferAmount,
+                currency: "usd",
+                destination: destinationStripeAccountId,
+                ...(chargeId ? { source_transaction: chargeId } : {}),
+                transfer_group: `door_card_${event.id}`,
+                description: `In-Person Door Card Sale: ${event.title} (${existingOrder.quantity}x)`,
+                metadata: {
+                  event_id: event.id,
+                  order_id: existingOrder.id,
+                  sale_channel: "in_person_card",
+                  platform_fee_cents: "0",
+                },
+              },
+              {
+                idempotencyKey: `door_card_transfer_${existingOrder.id}`,
+              }
+            )
+          }
+        }
+      } catch (transferErr) {
+        console.warn("Door card immediate transfer note:", transferErr)
+      }
+    }
+
+    if (!options?.skipRevalidate) {
+      revalidatePath(`/portal/events/${event.id}`)
+      revalidatePath("/portal")
+      revalidatePath(`/events/${event.id}`)
+      revalidatePath("/tickets")
+      revalidatePath("/tickets/seller-central")
+    }
+
+    return {
+      success: true,
+      paid: true,
+      alreadyFulfilled: txOutcome.alreadyFulfilled,
+      orderId: existingOrder.id,
+      quantity: existingOrder.quantity,
+      totalCents: existingOrder.totalCents,
+      guestName: existingOrder.buyerName || "Door Card Guest",
+      tickets: txOutcome.instances,
+    }
+  } catch (err: any) {
+    console.error("verifyAndFulfillDoorCardSale error:", err)
+    return { success: false, error: err?.message || "Failed to verify door card payment" }
   }
 }
 
@@ -1594,7 +2291,7 @@ export async function issuePhysicalPrintTickets({
       .update(bandEvents)
       .set({
         remainingInventory: sql`${bandEvents.remainingInventory} - ${qty}`,
-        status: sql`CASE WHEN ${bandEvents.remainingInventory} - ${qty} <= 0 THEN 'sold_out' ELSE ${bandEvents.status} END`,
+        status: sql`CASE WHEN (${bandEvents.remainingInventory} - ${qty}) <= 0 AND (NOT ${bandEvents.vipEnabled} OR ${bandEvents.vipRemainingInventory} <= 0) THEN 'sold_out' ELSE ${bandEvents.status} END`,
         updatedAt: new Date(),
       })
       .where(
@@ -1683,6 +2380,12 @@ export async function getEventPrintTicketsData(eventId: string) {
     if (!isCreator && !viewer.isAdmin) {
       return { success: false, error: "Unauthorized to access printable physical tickets for this event." }
     }
+    if (event.status !== "active" && event.status !== "sold_out" && !viewer.isAdmin) {
+      return {
+        success: false,
+        error: "Physical tickets can only be printed after StarCast Admin approves this event.",
+      }
+    }
 
     const instances = await db
       .select()
@@ -1718,14 +2421,40 @@ export async function getMyTicketHistory() {
       .where(eq(profiles.userId, viewer.userId))
       .limit(1)
 
-    const userEmail = viewerProfile?.email?.trim() || null
+    const userEmail = viewerProfile?.email?.trim().toLowerCase() || null
+
+    // Auto-reconcile any recent paid Stripe sessions for this buyer in case they closed their browser before /tickets/success
+    try {
+      const pendingMatch = [eq(bandTicketOrders.buyerUserId, viewer.userId)]
+      if (userEmail) {
+        pendingMatch.push(sql`lower(${bandTicketOrders.buyerEmail}) = ${userEmail}`)
+      }
+      const recentPending = await db
+        .select({ stripeSessionId: bandTicketOrders.stripeSessionId })
+        .from(bandTicketOrders)
+        .where(
+          and(
+            eq(bandTicketOrders.status, "pending"),
+            sql`${bandTicketOrders.stripeSessionId} LIKE 'cs_%'`,
+            or(...pendingMatch)
+          )
+        )
+        .limit(5)
+      for (const p of recentPending) {
+        if (p.stripeSessionId) {
+          await verifyAndFulfillTicketOrder(p.stripeSessionId, { skipRevalidate: true }).catch(() => {})
+        }
+      }
+    } catch {
+      // Non-fatal background reconciliation
+    }
 
     const instanceMatch = [eq(bandTicketOrders.buyerUserId, viewer.userId)]
     const orderMatch = [eq(bandTicketOrders.buyerUserId, viewer.userId)]
     if (userEmail) {
-      instanceMatch.push(ilike(bandTicketInstances.holderEmail, userEmail))
-      instanceMatch.push(ilike(bandTicketOrders.buyerEmail, userEmail))
-      orderMatch.push(ilike(bandTicketOrders.buyerEmail, userEmail))
+      instanceMatch.push(sql`lower(${bandTicketInstances.holderEmail}) = ${userEmail}`)
+      instanceMatch.push(sql`lower(${bandTicketOrders.buyerEmail}) = ${userEmail}`)
+      orderMatch.push(sql`lower(${bandTicketOrders.buyerEmail}) = ${userEmail}`)
     }
 
     const [ticketRows, orderRows] = await Promise.all([
@@ -1755,6 +2484,7 @@ export async function getMyTicketHistory() {
           and(
             inArray(bandTicketOrders.status, ["paid", "refunded", "cancelled"]),
             sql`${bandTicketOrders.stripeSessionId} IS DISTINCT FROM 'physical-print'`,
+            sql`${bandTicketOrders.buyerEmail} NOT LIKE '%@door.starcast.online'`,
             or(...instanceMatch)
           )
         )
@@ -1772,6 +2502,7 @@ export async function getMyTicketHistory() {
           and(
             inArray(bandTicketOrders.status, ["paid", "refunded", "cancelled"]),
             sql`${bandTicketOrders.stripeSessionId} IS DISTINCT FROM 'physical-print'`,
+            sql`${bandTicketOrders.buyerEmail} NOT LIKE '%@door.starcast.online'`,
             or(...orderMatch)
           )
         )
@@ -1908,10 +2639,11 @@ export async function getTicketSellerCentralData() {
 
     if (!hasAccess) {
       const hasPendingBand = myBands.some((b) => b.ticketingStatus === "applied")
+      const hasRejectedBand = myBands.some((b) => b.ticketingStatus === "rejected")
       const sellerApplicationStatus: "none" | "applied" | "rejected" | "approved" =
         viewerProfile?.ticketingStatus === "applied" || hasPendingBand
           ? "applied"
-          : viewerProfile?.ticketingStatus === "rejected"
+          : viewerProfile?.ticketingStatus === "rejected" || hasRejectedBand
             ? "rejected"
             : "none"
 
@@ -1930,7 +2662,7 @@ export async function getTicketSellerCentralData() {
       }
     }
 
-    const stripeStatus = await resolveSellerStripeStatusForUser(viewer.userId)
+    const stripeStatus = await resolveSellerStripeStatusInternal(viewer.userId)
 
     const approvedBandIds = approvedBands.map((b) => b.id)
 
@@ -1951,6 +2683,34 @@ export async function getTicketSellerCentralData() {
 
     const myEventIds = myEvents.map((e) => e.id)
 
+    // Reconcile any recent pending Stripe checkouts (online + in-person door card) on the seller's events before computing financials
+    if (myEventIds.length > 0) {
+      try {
+        const pendingOrders = await db
+          .select({ stripeSessionId: bandTicketOrders.stripeSessionId })
+          .from(bandTicketOrders)
+          .where(
+            and(
+              inArray(bandTicketOrders.eventId, myEventIds),
+              eq(bandTicketOrders.status, "pending"),
+              sql`(${bandTicketOrders.stripeSessionId} LIKE 'cs_%' OR ${bandTicketOrders.stripeSessionId} LIKE 'card-door:cs_%')`
+            )
+          )
+          .limit(10)
+        for (const p of pendingOrders) {
+          if (!p.stripeSessionId) continue
+          if (p.stripeSessionId.startsWith("card-door:")) {
+            await verifyAndFulfillDoorCardSale(p.stripeSessionId, { skipRevalidate: true }).catch(() => {})
+          } else {
+            await verifyAndFulfillTicketOrder(p.stripeSessionId, { skipRevalidate: true }).catch(() => {})
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    // Exclude unsold 'physical-print' consignment batches so printing paper tickets never inflates cash revenue / Tax CSVs!
     const myOrders =
       myEventIds.length > 0
         ? await db
@@ -1959,7 +2719,8 @@ export async function getTicketSellerCentralData() {
             .where(
               and(
                 inArray(bandTicketOrders.eventId, myEventIds),
-                eq(bandTicketOrders.status, "paid")
+                eq(bandTicketOrders.status, "paid"),
+                sql`${bandTicketOrders.stripeSessionId} IS DISTINCT FROM 'physical-print'`
               )
             )
             .orderBy(desc(bandTicketOrders.createdAt))
@@ -1970,6 +2731,7 @@ export async function getTicketSellerCentralData() {
 
     const enrichedOrders = myOrders.map((o) => {
       const ev = eventMap.get(o.eventId)
+      const isDoorCard = isDoorCardSession(o.stripeSessionId)
       const isCash = o.stripeSessionId === "cash-door" || o.stripeSessionId === "physical-print"
       return {
         id: o.id,
@@ -1986,22 +2748,28 @@ export async function getTicketSellerCentralData() {
         unitPriceCents: o.unitPriceCents,
         totalCents: o.totalCents,
         platformFeeCents: o.platformFeeCents,
-        netCents: Math.max(0, o.totalCents - o.platformFeeCents),
-        paymentMethod: isCash ? ("cash" as const) : ("stripe" as const),
+        netCents: isDoorCard || isCash ? o.totalCents : Math.max(0, o.totalCents - o.platformFeeCents),
+        paymentMethod: isDoorCard
+          ? ("in_person_card" as const)
+          : isCash
+            ? ("cash" as const)
+            : ("stripe" as const),
         stripeRef:
           o.stripeSessionId === "physical-print"
             ? "PHYSICAL-PRINT"
             : o.stripeSessionId === "cash-door"
               ? "DOOR-CASH"
-              : o.stripePaymentIntentId || o.stripeSessionId || "",
+              : isDoorCard
+                ? "DOOR-CARD"
+                : o.stripePaymentIntentId || o.stripeSessionId || "",
         createdAt: o.createdAt.toISOString(),
       }
     })
 
-    // Per-event online Stripe sales & net payout aggregation
+    // Per-event online Stripe sales & net payout aggregation (strictly excludes cash & in-person door card sales!)
     const onlineStatsByEvent = new Map<string, { grossCents: number; netCents: number }>()
     for (const o of myOrders) {
-      if (o.stripeSessionId === "cash-door" || o.stripeSessionId === "physical-print") continue
+      if (isNonOnlineOrder(o.stripeSessionId)) continue
       const cur = onlineStatsByEvent.get(o.eventId) || { grossCents: 0, netCents: 0 }
       const fee = o.platformFeeCents > 0 ? o.platformFeeCents : Math.round(o.totalCents * 0.1)
       cur.grossCents += o.totalCents
@@ -2100,241 +2868,44 @@ export async function getTicketSellerCentralData() {
 // 4. Escrow Payouts & 24h Post-Event Release
 // ---------------------------------------------------------------------------
 
-async function executeEscrowReleaseInternal(
-  eventId: string,
-  options?: { skipRevalidate?: boolean }
-) {
+/** Release held ticket escrow payout to the seller's connected Stripe account (Admin only; supports force override) */
+export async function releaseEscrowPayout(eventId: string, options?: { force?: boolean }) {
   try {
-    const [row] = await db
-      .select({
-        event: bandEvents,
-        band: bands,
-      })
-      .from(bandEvents)
-      .leftJoin(bands, eq(bands.id, bandEvents.bandId))
-      .where(eq(bandEvents.id, eventId))
-      .limit(1)
-
-    if (!row) return { success: false, error: "Event not found" }
-    const { event, band } = row
-
-    if (event.escrowStatus === "released") {
-      return { success: false, error: "Escrow funds have already been released for this event." }
-    }
-
-    if (event.status === "cancelled") {
-      return { success: false, error: "Cannot release escrow for a cancelled event." }
-    }
-
-    const now = new Date()
-    const endRef = resolveEventEndDate(event.eventDate, event.eventEndDate)
-    const releaseDate = event.escrowReleaseDate || new Date(endRef.getTime() + 24 * 60 * 60 * 1000)
-
-    if (now < releaseDate) {
-      const hoursRemaining = Math.ceil((releaseDate.getTime() - now.getTime()) / (1000 * 60 * 60))
-      return {
-        success: false,
-        error: `Escrow hold is still active. Releases 24 hours after event end (${hoursRemaining} hours remaining).`,
-      }
-    }
-
-    let destinationStripeAccountId = band?.stripeAccountId || null
-    if (!destinationStripeAccountId && event.ownerUserId) {
-      const [ownerProfile] = await db
-        .select({ stripeAccountId: profiles.stripeAccountId })
-        .from(profiles)
-        .where(eq(profiles.userId, event.ownerUserId))
-        .limit(1)
-      destinationStripeAccountId = ownerProfile?.stripeAccountId || null
-
-      if (!destinationStripeAccountId) {
-        const [ownerBand] = await db
-          .select({ stripeAccountId: bands.stripeAccountId })
-          .from(bands)
-          .where(and(eq(bands.ownerUserId, event.ownerUserId), sql`${bands.stripeAccountId} IS NOT NULL`))
-          .limit(1)
-        destinationStripeAccountId = ownerBand?.stripeAccountId || null
-      }
-    }
-
-    if (!destinationStripeAccountId) {
-      return {
-        success: false,
-        error: `"${band?.name || event.organizerName || "This organizer"}" has not connected a Stripe payout account yet.`,
-      }
-    }
-
-    const orders = await db
-      .select()
-      .from(bandTicketOrders)
-      .where(and(eq(bandTicketOrders.eventId, eventId), eq(bandTicketOrders.status, "paid")))
-
-    const onlineOrders = orders.filter(
-      (o) => o.stripeSessionId !== "cash-door" && o.stripeSessionId !== "physical-print"
-    )
-    const onlineGrossCents = onlineOrders.reduce((acc, o) => acc + o.totalCents, 0)
-    const platformFeeCents = onlineOrders.reduce(
-      (acc, o) => acc + (o.platformFeeCents > 0 ? o.platformFeeCents : Math.round(o.totalCents * 0.1)),
-      0
-    )
-    const sellerNetCents = Math.max(0, onlineGrossCents - platformFeeCents)
-
-    if (sellerNetCents <= 0) {
-      await db
-        .update(bandEvents)
-        .set({
-          escrowStatus: "released",
-          platformFeeCents,
-          platformEscrowStatus: platformFeeCents > 0 ? "held" : "released",
-          updatedAt: new Date(),
-        })
-        .where(eq(bandEvents.id, eventId))
-      return {
-        success: true,
-        message: "No online funds to transfer (free or cash-only sales). Escrow marked released.",
-      }
-    }
-
-    const transferGroup = `event_${event.id}`
-    const existingTransfers = await stripe.transfers
-      .list({ transfer_group: transferGroup, limit: 100 })
-      .then((r) => r.data)
-      .catch(() => [])
-    const transferredSourceCharges = new Set(
-      existingTransfers.map((t) => (typeof t.source_transaction === "string" ? t.source_transaction : "")).filter(Boolean)
-    )
-
-    const transferIds: string[] = existingTransfers.map((t) => t.id)
-    let totalTransferredCents = existingTransfers.reduce((sum, t) => sum + (t.amount || 0), 0)
-
-    for (const ord of onlineOrders) {
-      const ordFee = ord.platformFeeCents > 0 ? ord.platformFeeCents : Math.round(ord.totalCents * 0.1)
-      const desiredSellerNet = Math.max(0, ord.totalCents - ordFee)
-      if (desiredSellerNet <= 0) continue
-
-      let paymentIntentId = ord.stripePaymentIntentId || null
-      if (!paymentIntentId && ord.stripeSessionId && ord.stripeSessionId.startsWith("cs_")) {
-        try {
-          const sess = await stripe.checkout.sessions.retrieve(ord.stripeSessionId)
-          if (typeof sess.payment_intent === "string") {
-            paymentIntentId = sess.payment_intent
-          }
-        } catch {
-          // ignore session lookup failure
-        }
-      }
-
-      let chargeId: string | null = null
-      let chargeNetAfterStripeFee: number | null = null
-
-      if (paymentIntentId) {
-        try {
-          const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
-            expand: ["latest_charge.balance_transaction"],
-          })
-          const latestCharge = pi.latest_charge as any
-          if (latestCharge && typeof latestCharge === "object") {
-            chargeId = latestCharge.id || null
-            const bt = latestCharge.balance_transaction
-            if (bt && typeof bt === "object" && typeof bt.net === "number") {
-              chargeNetAfterStripeFee = bt.net
-            }
-          } else if (typeof latestCharge === "string") {
-            chargeId = latestCharge
-          }
-        } catch {
-          // ignore PI lookup failure
-        }
-      }
-
-      if (chargeId && transferredSourceCharges.has(chargeId)) {
-        continue
-      }
-
-      // Cap at the charge's net settled amount after Stripe card fees when micro-priced tickets (e.g. $1-$2)
-      // have a fixed $0.30 Stripe card fee larger than the 10% platform fee, so transfers never fail or go negative
-      const transferAmount =
-        chargeNetAfterStripeFee !== null && chargeNetAfterStripeFee > 0
-          ? Math.min(desiredSellerNet, chargeNetAfterStripeFee)
-          : desiredSellerNet
-
-      if (transferAmount <= 0) continue
-
-      const tr = await stripe.transfers.create({
-        amount: transferAmount,
-        currency: "usd",
-        destination: destinationStripeAccountId,
-        ...(chargeId ? { source_transaction: chargeId } : {}),
-        transfer_group: transferGroup,
-        description: `Ticket proceeds: ${event.title} (Order ${ord.id.slice(0, 8)})`,
-        metadata: {
-          event_id: event.id,
-          order_id: ord.id,
-          band_id: band?.id || "",
-          event_title: event.title,
-          order_gross_cents: String(ord.totalCents),
-          platform_fee_cents: String(ordFee),
-        },
-      })
-
-      transferIds.push(tr.id)
-      totalTransferredCents += tr.amount
-      if (chargeId) transferredSourceCharges.add(chargeId)
-    }
-
-    const joinedTransferIds = transferIds.join(",")
-
-    await db
-      .update(bandEvents)
-      .set({
-        escrowStatus: "released",
-        stripeTransferId: joinedTransferIds || null,
-        platformFeeCents,
-        platformEscrowStatus: platformFeeCents > 0 ? "held" : "released",
-        updatedAt: new Date(),
-      })
-      .where(eq(bandEvents.id, eventId))
-
-    if (!options?.skipRevalidate) {
-      revalidatePath("/admin")
-      revalidatePath("/portal")
-      revalidatePath("/tickets/seller-central")
-    }
-
-    return {
-      success: true,
-      transferId: joinedTransferIds,
-      amountTransferredCents: totalTransferredCents,
-      platformFeeCents,
-      message: `Transferred $${(totalTransferredCents / 100).toFixed(2)} to ${band?.name || event.organizerName || "the organizer"}'s Stripe Connect balance.`,
-    }
-  } catch (err: any) {
-    console.error("executeEscrowReleaseInternal error:", err)
-    return { success: false, error: err?.message || "Failed to release escrow payout" }
-  }
-}
-
-/** Release held ticket escrow payout to the band's connected Stripe account */
-export async function releaseEscrowPayout(eventId: string) {
-  try {
-    await requireStaff()
-    return await executeEscrowReleaseInternal(eventId)
+    await requireAdmin()
+    return await executeEscrowReleaseInternal(eventId, { forceEarly: Boolean(options?.force) })
   } catch (err: any) {
     console.error("releaseEscrowPayout error:", err)
     return { success: false, error: err?.message || "Failed to release escrow payout" }
   }
 }
 
-/** Admin: release the held 10% StarCast platform fee escrow to the StarCast owner's Stripe account */
+/** Admin: release the held StarCast platform fee escrow to the StarCast owner's Stripe account */
 export async function releasePlatformFeeEscrow(eventId: string) {
   try {
-    await requireStaff()
+    await requireAdmin()
 
     const [event] = await db.select().from(bandEvents).where(eq(bandEvents.id, eventId)).limit(1)
     if (!event) return { success: false, error: "Event not found" }
 
+    if (event.status === "cancelled" || event.escrowStatus !== "released") {
+      return {
+        success: false,
+        error: "Seller escrow must be settled first (and event not cancelled) before disbursing platform fee.",
+      }
+    }
+
     if (event.platformEscrowStatus === "released") {
       return { success: false, error: "Platform fee escrow has already been released for this event." }
+    }
+
+    const [claimed] = await db
+      .update(bandEvents)
+      .set({ platformEscrowStatus: "releasing", updatedAt: new Date() })
+      .where(and(eq(bandEvents.id, eventId), eq(bandEvents.platformEscrowStatus, "held")))
+      .returning({ id: bandEvents.id })
+
+    if (!claimed) {
+      return { success: false, error: "Platform fee escrow is already released or processing." }
     }
 
     const feeCents = event.platformFeeCents || 0
@@ -2349,18 +2920,31 @@ export async function releasePlatformFeeEscrow(eventId: string) {
     const ownerStripeAccountId = process.env.STARCAST_OWNER_STRIPE_ACCOUNT_ID?.trim()
     let transferId: string | null = null
 
-    if (ownerStripeAccountId) {
-      const transfer = await stripe.transfers.create({
-        amount: feeCents,
-        currency: "usd",
-        destination: ownerStripeAccountId,
-        description: `StarCast 10% Ticket Platform Fee: ${event.title}`,
-        metadata: {
-          event_id: event.id,
-          kind: "platform_fee_10pct",
-        },
-      })
-      transferId = transfer.id
+    try {
+      if (ownerStripeAccountId) {
+        const transfer = await stripe.transfers.create(
+          {
+            amount: feeCents,
+            currency: "usd",
+            destination: ownerStripeAccountId,
+            description: `StarCast Ticket Platform Fee: ${event.title}`,
+            metadata: {
+              event_id: event.id,
+              kind: "platform_fee_10pct",
+            },
+          },
+          {
+            idempotencyKey: `platform_fee_${event.id}`,
+          }
+        )
+        transferId = transfer.id
+      }
+    } catch (transferErr: any) {
+      await db
+        .update(bandEvents)
+        .set({ platformEscrowStatus: "held", updatedAt: new Date() })
+        .where(eq(bandEvents.id, eventId))
+      throw transferErr
     }
 
     await db
@@ -2387,40 +2971,10 @@ export async function releasePlatformFeeEscrow(eventId: string) {
   }
 }
 
-/** Sweep and release any held event escrows whose 24h post-event-end timestamp has arrived */
+/** Admin-guarded sweep action (cron uses sweepMatureTicketEscrowsInternal in lib/escrow-sweep.ts) */
 export async function sweepMatureTicketEscrows() {
-  const now = new Date()
-  const heldEvents = await db
-    .select({
-      id: bandEvents.id,
-      eventDate: bandEvents.eventDate,
-      eventEndDate: bandEvents.eventEndDate,
-      escrowReleaseDate: bandEvents.escrowReleaseDate,
-      status: bandEvents.status,
-    })
-    .from(bandEvents)
-    .where(eq(bandEvents.escrowStatus, "held"))
-
-  let releasedCount = 0
-  const results: Array<{ eventId: string; success: boolean; message?: string; error?: string }> = []
-
-  for (const ev of heldEvents) {
-    if (ev.status === "cancelled") continue
-    const endRef = resolveEventEndDate(ev.eventDate, ev.eventEndDate)
-    const relDate = ev.escrowReleaseDate || new Date(endRef.getTime() + 24 * 60 * 60 * 1000)
-    if (now >= relDate) {
-      const res = await executeEscrowReleaseInternal(ev.id, { skipRevalidate: true })
-      if (res.success) releasedCount += 1
-      results.push({
-        eventId: ev.id,
-        success: res.success,
-        message: res.message,
-        error: res.error,
-      })
-    }
-  }
-
-  return { releasedCount, results }
+  await requireAdmin()
+  return sweepMatureTicketEscrowsInternal()
 }
 
 /** Admin: approve or reject/unpublish an individual ticketed event before tickets can be purchased */
@@ -2470,35 +3024,66 @@ export async function adminReviewTicketEvent(eventId: string, approve: boolean) 
 /** Admin: retrieve all events currently holding funds in escrow */
 export async function adminListHeldEscrows() {
   try {
-    await requireStaff()
-    await sweepMatureTicketEscrows().catch(() => {})
-    const rows = await db
-      .select({
-        event: bandEvents,
-        band: bands,
-        ownerProfile: {
-          stripeAccountId: profiles.stripeAccountId,
-          stripeAccountStatus: profiles.stripeAccountStatus,
-          sellerOrganizerName: profiles.sellerOrganizerName,
-        },
-      })
-      .from(bandEvents)
-      .leftJoin(bands, eq(bands.id, bandEvents.bandId))
-      .leftJoin(profiles, eq(profiles.userId, bandEvents.ownerUserId))
-      .orderBy(asc(bandEvents.eventDate))
+    await requireAdmin()
+    await sweepMatureTicketEscrowsInternal().catch(() => {})
+    const [rows, paidOnlineOrders] = await Promise.all([
+      db
+        .select({
+          event: bandEvents,
+          band: bands,
+          ownerProfile: {
+            stripeAccountId: profiles.stripeAccountId,
+            stripeAccountStatus: profiles.stripeAccountStatus,
+            sellerOrganizerName: profiles.sellerOrganizerName,
+          },
+        })
+        .from(bandEvents)
+        .leftJoin(bands, eq(bands.id, bandEvents.bandId))
+        .leftJoin(profiles, eq(profiles.userId, bandEvents.ownerUserId))
+        .orderBy(asc(bandEvents.eventDate)),
+      db
+        .select({
+          eventId: bandTicketOrders.eventId,
+          totalCents: bandTicketOrders.totalCents,
+          platformFeeCents: bandTicketOrders.platformFeeCents,
+          quantity: bandTicketOrders.quantity,
+          stripeSessionId: bandTicketOrders.stripeSessionId,
+        })
+        .from(bandTicketOrders)
+        .where(eq(bandTicketOrders.status, "paid")),
+    ])
 
-    return rows.map((r) => ({
-      ...r.event,
-      bandName:
-        r.band?.name ||
-        r.event.organizerName ||
-        r.ownerProfile?.sellerOrganizerName ||
-        "Standalone Event",
-      bandSlug: r.band?.slug || null,
-      stripeAccountId: r.band?.stripeAccountId || r.ownerProfile?.stripeAccountId || null,
-      stripeAccountStatus:
-        r.band?.stripeAccountStatus || r.ownerProfile?.stripeAccountStatus || null,
-    }))
+    const onlineStats = new Map<string, { grossCents: number; netCents: number; tickets: number }>()
+    for (const o of paidOnlineOrders) {
+      if (isNonOnlineOrder(o.stripeSessionId)) continue
+      const cur = onlineStats.get(o.eventId) || { grossCents: 0, netCents: 0, tickets: 0 }
+      const fee = o.platformFeeCents > 0 ? o.platformFeeCents : Math.round(o.totalCents * 0.1)
+      cur.grossCents += o.totalCents
+      cur.netCents += Math.max(0, o.totalCents - fee)
+      cur.tickets += o.quantity
+      onlineStats.set(o.eventId, cur)
+    }
+
+    return rows.map((r) => {
+      const stats = onlineStats.get(r.event.id) || { grossCents: 0, netCents: 0, tickets: 0 }
+      return {
+        ...r.event,
+        onlineGrossCents: stats.grossCents,
+        onlineNetCents: stats.netCents,
+        onlineTicketsSold: stats.tickets,
+        bandName:
+          r.band?.name ||
+          r.event.organizerName ||
+          r.ownerProfile?.sellerOrganizerName ||
+          "Standalone Event",
+        bandSlug: r.band?.slug || null,
+        stripeAccountId: r.ownerProfile?.stripeAccountId || r.band?.stripeAccountId || null,
+        stripeAccountStatus:
+          r.ownerProfile?.stripeAccountStatus === "active" || r.band?.stripeAccountStatus === "active"
+            ? "active"
+            : r.ownerProfile?.stripeAccountStatus || r.band?.stripeAccountStatus || null,
+      }
+    })
   } catch (err: any) {
     console.error("adminListHeldEscrows error:", err)
     return []

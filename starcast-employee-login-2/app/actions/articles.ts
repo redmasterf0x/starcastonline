@@ -211,13 +211,13 @@ export async function getArticleBySlug(slug: string) {
   if (!user) return null
 
   const profileRows = await db
-    .select({ id: profiles.id, isAdmin: profiles.isAdmin })
+    .select({ id: profiles.id, isAdmin: profiles.isAdmin, role: profiles.role })
     .from(profiles)
     .where(eq(profiles.userId, user.id))
     .limit(1)
   const viewerProfile = profileRows[0]
   const isAuthor = article.userId === user.id || (viewerProfile && article.authorId === viewerProfile.id)
-  const isAdmin = viewerProfile?.isAdmin === true
+  const isAdmin = Boolean(viewerProfile?.isAdmin || viewerProfile?.role === "admin")
 
   if (!isAuthor && !isAdmin) {
     return null
@@ -231,16 +231,19 @@ export async function approveArticle(articleId: string) {
   const user = await getSessionUser()
   if (!user) throw new Error("Unauthorized")
   const profileRows = await db
-    .select({ isAdmin: profiles.isAdmin })
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
     .from(profiles)
     .where(eq(profiles.userId, user.id))
     .limit(1)
-  if (!profileRows[0]?.isAdmin) throw new Error("Forbidden: Admin access required")
+  if (!profileRows[0]?.isAdmin && profileRows[0]?.role !== "admin") {
+    throw new Error("Forbidden: Admin access required")
+  }
 
   await db
     .update(articles)
     .set({ approved: true, approvedAt: new Date() })
     .where(eq(articles.id, articleId))
+  await broadcastNewArticleNotification(articleId)
   return { success: true }
 }
 
@@ -249,11 +252,13 @@ export async function unpublishArticle(articleId: string) {
   const user = await getSessionUser()
   if (!user) throw new Error("Unauthorized")
   const profileRows = await db
-    .select({ isAdmin: profiles.isAdmin })
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
     .from(profiles)
     .where(eq(profiles.userId, user.id))
     .limit(1)
-  if (!profileRows[0]?.isAdmin) throw new Error("Forbidden: Admin access required")
+  if (!profileRows[0]?.isAdmin && profileRows[0]?.role !== "admin") {
+    throw new Error("Forbidden: Admin access required")
+  }
 
   await db
     .update(articles)
@@ -307,36 +312,45 @@ export async function toggleArticleLike(articleId: string) {
   return { liked: true }
 }
 
-async function canManageArticle(articleId: string, userId: string) {
+async function canManageArticle(articleId: string, userId: string): Promise<{ allowed: boolean; isAdmin: boolean }> {
   const rows = await db
     .select({ articleUserId: articles.userId })
     .from(articles)
     .where(eq(articles.id, articleId))
     .limit(1)
-  if (rows.length === 0) return false
-  if (rows[0].articleUserId === userId) return true
+  if (rows.length === 0) return { allowed: false, isAdmin: false }
   const profileRows = await db
-    .select({ isAdmin: profiles.isAdmin })
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .limit(1)
-  return profileRows[0]?.isAdmin === true
+  const isAdmin = Boolean(profileRows[0]?.isAdmin || profileRows[0]?.role === "admin")
+  return {
+    allowed: isAdmin || rows[0].articleUserId === userId,
+    isAdmin,
+  }
 }
 
-/** Update an article's title/content (author or admin only). */
+/** Update an article's title/content (author or admin only; non-admin edits require re-approval). */
 export async function updateArticle(articleId: string, input: { title: string; content: string }) {
   const userId = await requireUserId()
-  if (!(await canManageArticle(articleId, userId))) throw new Error("Forbidden")
+  const perm = await canManageArticle(articleId, userId)
+  if (!perm.allowed) throw new Error("Forbidden")
   await db
     .update(articles)
-    .set({ title: input.title, content: input.content })
+    .set({
+      title: input.title.trim(),
+      content: input.content.trim(),
+      ...(!perm.isAdmin ? { approved: false, approvedAt: null } : {}),
+    })
     .where(eq(articles.id, articleId))
 }
 
 /** Delete an article (author or admin only). */
 export async function deleteArticle(articleId: string) {
   const userId = await requireUserId()
-  if (!(await canManageArticle(articleId, userId))) throw new Error("Forbidden")
+  const perm = await canManageArticle(articleId, userId)
+  if (!perm.allowed) throw new Error("Forbidden")
   await db.delete(articleLikes).where(eq(articleLikes.articleId, articleId))
   await db.delete(savedArticles).where(eq(savedArticles.articleId, articleId))
   await db.delete(articles).where(eq(articles.id, articleId))

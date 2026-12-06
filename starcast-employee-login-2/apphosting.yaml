@@ -42,9 +42,9 @@ env:
   - variable: RESEND_WEBHOOK_SECRET
     value: "whsec_v1wFaHhwWpBh5huIQY7j/nY9RebAQxX4"
   - variable: SHOPIFY_STORE_DOMAIN
-    value: "wzcs0f-rt.myshopify.com"
+    value: "starcastsupply.myshopify.com"
   - variable: NEXT_PUBLIC_SHOPIFY_STORE_URL
-    value: "https://wzcs0f-rt.myshopify.com"
+    value: "https://starcastsupply.myshopify.com"
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: "AIzaSyCMk5peWqDN70xr_BGFkNUFswFAQi1LRsg"
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN

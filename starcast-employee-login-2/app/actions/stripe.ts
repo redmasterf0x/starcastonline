@@ -4,7 +4,11 @@ import { stripe } from "@/lib/stripe"
 import { getPackageById } from "@/lib/products"
 import { db } from "@/lib/db"
 import { sponsors } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { and, eq, ne } from "drizzle-orm"
+import { Resend } from "resend"
+import { escapeHtml } from "@/lib/html-sanitize"
+
+const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_build_placeholder")
 
 export interface SponsorFormData {
   packageId: string
@@ -105,26 +109,44 @@ export async function verifySponsorPayment(sessionId: string) {
       const sponsorId = session.metadata?.sponsor_id
       if (!sponsorId) return { success: false, error: "No sponsor_id in session" }
 
-      const [updated] = await db
+      // Atomically transition pending -> paid so refreshing the success page never sends duplicate emails
+      const [firstTransition] = await db
         .update(sponsors)
         .set({
           status: "paid",
           stripeCustomerId: session.customer as string,
         })
-        .where(eq(sponsors.id, sponsorId))
+        .where(and(eq(sponsors.id, sponsorId), ne(sponsors.status, "paid")))
         .returning()
 
-      if (updated) {
-        await fetch(`${baseUrl}/api/email/send-sponsor-thanks`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: updated.companyEmail,
-            companyName: updated.companyName,
-            packageName: updated.packageName,
-          }),
-        }).catch(() => {})
+      if (
+        firstTransition?.companyEmail &&
+        process.env.RESEND_API_KEY &&
+        !process.env.RESEND_API_KEY.startsWith("re_dummy")
+      ) {
+        const safeCompany = escapeHtml(firstTransition.companyName)
+        const safePackage = escapeHtml(firstTransition.packageName)
+        await resend.emails
+          .send({
+            from: "StarCast Media <noreply@starcast.online>",
+            to: firstTransition.companyEmail,
+            subject: `Thank you for your sponsorship, ${String(firstTransition.companyName || "Partner").slice(0, 100)}!`,
+            html: `
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#05052d;color:#f5f7ff;padding:36px;max-width:600px;margin:0 auto;border-radius:12px;">
+                <h1 style="color:#ea6f2a;margin:0 0 8px;">StarCast Media</h1>
+                <h2 style="color:#f5f7ff;margin:0 0 16px;">Welcome, ${safeCompany}!</h2>
+                <p style="color:#dbe0fb;line-height:1.6;">
+                  Your sponsorship purchase of <strong style="color:#ffd166;">${safePackage}</strong> has been confirmed. Our broadcast team will reach out shortly to coordinate your campaign!
+                </p>
+              </div>
+            `,
+          })
+          .catch(() => {})
       }
+
+      const [updated] = firstTransition
+        ? [firstTransition]
+        : await db.select().from(sponsors).where(eq(sponsors.id, sponsorId)).limit(1)
 
       // The success page reads snake_case fields, so normalize the Drizzle row
       // (camelCase) before returning — otherwise it renders "$NaN" and blanks.

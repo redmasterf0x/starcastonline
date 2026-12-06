@@ -5,6 +5,7 @@ import { profiles, inboxMessages } from "@/lib/db/schema"
 import { eq, desc, or, ilike } from "drizzle-orm"
 import { requireStaff } from "@/lib/permissions"
 import { resend } from "@/lib/email"
+import { escapeHtml, sanitizeInboundEmailHtml } from "@/lib/html-sanitize"
 
 export interface StaffInboxMessageItem {
   id: string
@@ -31,14 +32,7 @@ export interface StaffMailboxData {
 }
 
 function sanitizeEmailHtml(rawHtml: string): string {
-  return rawHtml
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, "")
-    .replace(/<object[\s\S]*?>[\s\S]*?<\/object>/gi, "")
-    .replace(/<embed[\s\S]*?>/gi, "")
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript:/gi, "")
-    .trim()
+  return sanitizeInboundEmailHtml(rawHtml).trim()
 }
 
 function stripHtmlToText(html: string): string {
@@ -214,14 +208,6 @@ export async function getStaffMailbox(): Promise<StaffMailboxData> {
     conditions.push(ilike(inboxMessages.toEmail, `%info@starcast.online%`))
   }
 
-  if (profile.firstName) {
-    const handle = profile.firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, "")
-    if (handle) {
-      conditions.push(ilike(inboxMessages.toEmail, `%${handle}@starcast.online%`))
-      conditions.push(ilike(inboxMessages.toEmail, `%${handle}.staff@starcast.online%`))
-    }
-  }
-
   const rows = await db
     .select()
     .from(inboxMessages)
@@ -250,7 +236,7 @@ export async function getStaffMailbox(): Promise<StaffMailboxData> {
       toEmail: m.toEmail || staffEmail,
       subject: m.subject || "(No Subject)",
       textBody: m.textBody || m.body || "",
-      htmlBody: m.htmlBody,
+      htmlBody: m.htmlBody ? sanitizeEmailHtml(m.htmlBody) : null,
       isRead: isOutbound ? true : m.isRead,
       status: m.status || (m.isRead ? "read" : "unread"),
       direction: isOutbound ? "outbound" : "inbound",
@@ -275,11 +261,29 @@ export async function getStaffMailbox(): Promise<StaffMailboxData> {
   }
 }
 
+function canAccessStaffMessage(
+  msg: typeof inboxMessages.$inferSelect,
+  profileId: string,
+  staffEmail: string,
+  isAdmin: boolean
+): boolean {
+  if (isAdmin) return true
+  if (msg.staffProfileId && msg.staffProfileId === profileId) return true
+  const lowerStaff = staffEmail.toLowerCase()
+  const lowerTo = (msg.toEmail || "").toLowerCase()
+  const lowerFrom = (msg.fromEmail || "").toLowerCase()
+  return lowerTo.includes(lowerStaff) || lowerFrom.includes(lowerStaff)
+}
+
 /**
  * Mark a message as read by the staff/production member.
  */
 export async function markStaffMessageRead(messageId: string) {
-  await getStaffViewer()
+  const { perms, profile, staffEmail } = await getStaffViewer()
+  const [msg] = await db.select().from(inboxMessages).where(eq(inboxMessages.id, messageId)).limit(1)
+  if (!msg || !canAccessStaffMessage(msg, profile.id, staffEmail, perms.isAdmin)) {
+    throw new Error("Forbidden")
+  }
   await db
     .update(inboxMessages)
     .set({ isRead: true, status: "read" })
@@ -404,7 +408,7 @@ export async function replyToStaffMessage({
   replyText: string
   replyHtml?: string
 }) {
-  const { profile, staffEmail } = await getStaffViewer()
+  const { perms, profile, staffEmail } = await getStaffViewer()
 
   const cleanHtml = replyHtml ? sanitizeEmailHtml(replyHtml) : ""
   const cleanText = (replyText || stripHtmlToText(cleanHtml)).trim()
@@ -420,6 +424,9 @@ export async function replyToStaffMessage({
     .limit(1)
 
   if (!msg) throw new Error("Message not found")
+  if (!canAccessStaffMessage(msg, profile.id, staffEmail, perms.isAdmin)) {
+    throw new Error("Forbidden")
+  }
   if (!msg.fromEmail) throw new Error("Recipient address not found")
 
   const senderName =
@@ -443,8 +450,8 @@ export async function replyToStaffMessage({
       </div>
       <br/>
       <blockquote style="margin: 20px 0 0 0; padding-left: 12px; border-left: 3px solid #cbd5e1; color: #64748b; font-size: 13px;">
-        <p><strong>On ${new Date(msg.createdAt).toLocaleDateString()}, ${msg.fromEmail} wrote:</strong></p>
-        <p style="white-space: pre-wrap;">${(msg.textBody || msg.body || "").slice(0, 500)}</p>
+        <p><strong>On ${new Date(msg.createdAt).toLocaleDateString()}, ${escapeHtml(msg.fromEmail)} wrote:</strong></p>
+        <p style="white-space: pre-wrap;">${escapeHtml((msg.textBody || msg.body || "").slice(0, 500))}</p>
       </blockquote>
     </div>
   `
@@ -481,7 +488,11 @@ export async function replyToStaffMessage({
  * Delete a message from staff inbox.
  */
 export async function deleteStaffMessage(messageId: string) {
-  await getStaffViewer()
+  const { perms, profile, staffEmail } = await getStaffViewer()
+  const [msg] = await db.select().from(inboxMessages).where(eq(inboxMessages.id, messageId)).limit(1)
+  if (!msg || !canAccessStaffMessage(msg, profile.id, staffEmail, perms.isAdmin)) {
+    throw new Error("Forbidden")
+  }
   await db.delete(inboxMessages).where(eq(inboxMessages.id, messageId))
   return { success: true }
 }

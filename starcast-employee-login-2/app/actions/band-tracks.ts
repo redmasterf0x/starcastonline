@@ -1079,6 +1079,9 @@ export async function addTrackComment(trackId: string, content: string) {
 
     const profileRows = await db.select().from(profiles).where(eq(profiles.userId, user.id)).limit(1)
     const profile = profileRows[0]
+    if (profile?.socialBanned && !profile?.isAdmin && profile?.role !== "admin") {
+      return { success: false, error: "Your social commenting privileges are currently suspended." }
+    }
     const authorName =
       [profile?.firstName, profile?.lastName].filter(Boolean).join(" ") ||
       profile?.username ||
@@ -1126,7 +1129,7 @@ export async function deleteTrackComment(commentId: string) {
     if (!existing) return { success: false, error: "Comment not found." }
 
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user.id)).limit(1)
-    const isAdmin = profile?.isAdmin || profile?.isEmployee
+    const isAdmin = Boolean(profile?.isAdmin || profile?.role === "admin")
 
     if (existing.userId !== user.id && !isAdmin) {
       return { success: false, error: "You can only delete your own comments." }
@@ -1151,6 +1154,9 @@ export async function rescanTrackAudio(trackId: string): Promise<{
   error?: string
 }> {
   try {
+    const user = await getSessionUser()
+    if (!user) return { success: false, error: "Unauthorized" }
+
     const rows = await db
       .select({
         track: bandTracks,
@@ -1164,13 +1170,52 @@ export async function rescanTrackAudio(trackId: string): Promise<{
     if (rows.length === 0) return { success: false, error: "Track not found." }
     const { track: t, band: b } = rows[0]
 
-    // Fetch the audio buffer
-    const audioRes = await fetch(t.audioUrl)
+    const [profile] = await db
+      .select({ isAdmin: profiles.isAdmin, role: profiles.role })
+      .from(profiles)
+      .where(eq(profiles.userId, user.id))
+      .limit(1)
+    const isAdmin = Boolean(profile?.isAdmin || profile?.role === "admin")
+    if (b?.ownerUserId !== user.id && !isAdmin) {
+      return { success: false, error: "Forbidden: Only the track owner or an admin can rescan audio." }
+    }
+
+    // Security: Only fetch internal StarCast blobs or trusted HTTPS storage URLs (prevent SSRF & OOM)
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
+    let safeAudioUrl: string
+    if (t.audioUrl.startsWith("/api/blobs/")) {
+      safeAudioUrl = `${baseUrl}${t.audioUrl}`
+    } else {
+      const parsed = new URL(t.audioUrl)
+      const host = parsed.hostname.toLowerCase()
+      if (
+        parsed.protocol !== "https:" ||
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host.startsWith("10.") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("169.254.") ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+      ) {
+        return { success: false, error: "Untrusted audio URL host." }
+      }
+      safeAudioUrl = parsed.toString()
+    }
+
+    // Fetch the audio buffer with 15s timeout & 55MB cap
+    const audioRes = await fetch(safeAudioUrl, { signal: AbortSignal.timeout(15000) })
     if (!audioRes.ok) {
       return { success: false, error: "Could not retrieve audio file for acoustic scanning." }
     }
+    const contentLen = Number(audioRes.headers.get("content-length") || "0")
+    if (contentLen > 55 * 1024 * 1024) {
+      return { success: false, error: "Audio file exceeds maximum scanning limit." }
+    }
 
     const arrayBuffer = await audioRes.arrayBuffer()
+    if (arrayBuffer.byteLength > 55 * 1024 * 1024) {
+      return { success: false, error: "Audio file exceeds maximum scanning limit." }
+    }
     const buffer = Buffer.from(arrayBuffer)
 
     const scanResult = await scanAudioForCopyrightAndDuplicates(buffer, {
@@ -1215,6 +1260,10 @@ export async function toggleLikeTrack(trackId: string): Promise<{
   try {
     const user = await getSessionUser()
     if (!user) return { success: false, liked: false, likeCount: 0, error: "Please sign in to like songs." }
+    const [prof] = await db.select({ socialBanned: profiles.socialBanned, isAdmin: profiles.isAdmin, role: profiles.role }).from(profiles).where(eq(profiles.userId, user.id)).limit(1)
+    if (prof?.socialBanned && !prof?.isAdmin && prof?.role !== "admin") {
+      return { success: false, liked: false, likeCount: 0, error: "Your social privileges are currently suspended." }
+    }
 
     const existing = await db
       .select()
@@ -1270,6 +1319,10 @@ export async function toggleLikeAlbum(
   try {
     const user = await getSessionUser()
     if (!user) return { success: false, liked: false, likeCount: 0, affectedTrackIds: [], error: "Please sign in to like albums." }
+    const [prof] = await db.select({ socialBanned: profiles.socialBanned, isAdmin: profiles.isAdmin, role: profiles.role }).from(profiles).where(eq(profiles.userId, user.id)).limit(1)
+    if (prof?.socialBanned && !prof?.isAdmin && prof?.role !== "admin") {
+      return { success: false, liked: false, likeCount: 0, affectedTrackIds: [], error: "Your social privileges are currently suspended." }
+    }
 
     const cleanAlbum = albumName.trim()
     if (!cleanAlbum) return { success: false, liked: false, likeCount: 0, affectedTrackIds: [], error: "Album name is required." }

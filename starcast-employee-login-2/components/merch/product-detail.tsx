@@ -23,6 +23,7 @@ import {
   type ShopifyProduct,
   type ShopifyProductVariant,
   buildShopifyPermalink,
+  matchShopifyVariant,
 } from "@/lib/shopify"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -36,31 +37,34 @@ interface ProductDetailProps {
 
 export function ProductDetail({ product, relatedProducts }: ProductDetailProps) {
   const { addItem, openCart } = useShopifyCart()
+  const firstAvailableVariant =
+    product.variants?.find((v) => v.availableForSale) || product.variants?.[0]
   const [activeImageIndex, setActiveImageIndex] = useState(0)
-  const [selectedSize, setSelectedSize] = useState<string | null>(product.sizes[0] || null)
-  const [selectedColor, setSelectedColor] = useState<string | null>(product.colors[0] || null)
+  const [selectedSize, setSelectedSize] = useState<string | null>(
+    firstAvailableVariant?.selectedOptions?.find((o) => o.name.toLowerCase().includes("size"))?.value ||
+      product.sizes[0] ||
+      null
+  )
+  const [selectedColor, setSelectedColor] = useState<string | null>(
+    firstAvailableVariant?.selectedOptions?.find(
+      (o) => o.name.toLowerCase().includes("color") || o.name.toLowerCase().includes("colour")
+    )?.value ||
+      product.colors[0] ||
+      null
+  )
   const [quantity, setQuantity] = useState(1)
   const [isAdding, setIsAdding] = useState(false)
 
-  // Determine active variant based on selected size / color
+  // Determine exact active variant based on selected size / color (never substring-matching "S" into "XS")
   const activeVariant: ShopifyProductVariant | undefined = React.useMemo(() => {
-    if (!product.variants || product.variants.length === 0) return undefined
-
-    // Exact match on options
-    const match = product.variants.find((v) => {
-      const matchSize = !selectedSize || v.title.includes(selectedSize) || v.selectedOptions.some((o) => o.value === selectedSize)
-      const matchColor = !selectedColor || v.title.includes(selectedColor) || v.selectedOptions.some((o) => o.value === selectedColor)
-      return matchSize && matchColor
-    })
-
-    return match || product.variants[0]
+    return matchShopifyVariant(product.variants, selectedSize, selectedColor)
   }, [product.variants, selectedSize, selectedColor])
 
   const currentPrice = activeVariant?.price ?? product.rawPrice
   const isAvailable = activeVariant ? activeVariant.availableForSale : product.availableForSale
 
   const activeVariantCheckoutUrl = React.useMemo(() => {
-    if (activeVariant?.id) {
+    if (activeVariant?.id && !activeVariant.id.startsWith("v-")) {
       return buildShopifyPermalink([
         { merchandiseId: activeVariant.id, quantity },
       ])
@@ -69,8 +73,8 @@ export function ProductDetail({ product, relatedProducts }: ProductDetailProps) 
   }, [activeVariant, quantity, product.checkoutUrl])
 
   const handleAddToCart = async () => {
-    if (!activeVariant?.id) {
-      toast.error("Please select a valid option")
+    if (!activeVariant?.id || !isAvailable) {
+      toast.error("Please select an available option")
       return
     }
 
@@ -90,7 +94,6 @@ export function ProductDetail({ product, relatedProducts }: ProductDetailProps) 
         },
         quantity
       )
-      toast.success(`Added ${quantity} × ${product.title} to cart`)
     } catch (err: any) {
       toast.error(err?.message || "Failed to add to cart")
     } finally {
@@ -346,17 +349,27 @@ export function ProductDetail({ product, relatedProducts }: ProductDetailProps) 
                 <span>{isAdding ? "Adding..." : "Add to Supply Cart"}</span>
               </Button>
 
-              <Button
-                asChild
-                variant="outline"
-                className="flex-1 h-14 rounded-2xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-black text-sm transition-all gap-2"
-              >
-                <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
-                  <Lock className="w-4 h-4 text-[#ea6f2a]" />
-                  <span>Shopify Instant Buy</span>
-                  <ExternalLink className="w-4 h-4 opacity-70 ml-1" />
-                </a>
-              </Button>
+              {isAvailable ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  className="flex-1 h-14 rounded-2xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-black text-sm transition-all gap-2"
+                >
+                  <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
+                    <Lock className="w-4 h-4 text-[#ea6f2a]" />
+                    <span>Shopify Instant Buy</span>
+                    <ExternalLink className="w-4 h-4 opacity-70 ml-1" />
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  disabled
+                  variant="outline"
+                  className="flex-1 h-14 rounded-2xl border-[#20205a] bg-[#05052d]/50 text-[#7f84ad] font-black text-sm opacity-50"
+                >
+                  <span>Sold Out</span>
+                </Button>
+              )}
             </div>
 
             <p className="text-[11px] text-center text-[#7f84ad]">

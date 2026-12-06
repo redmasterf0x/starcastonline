@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { getShopifyProducts, type ShopifyProduct } from "@/lib/shopify"
+import { getLiveShopifyProducts, type ShopifyProduct } from "@/lib/shopify"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 1800 // Revalidate every 30 minutes
@@ -48,7 +48,7 @@ function resolveImageUrl(url: string | undefined): string {
 
 export async function GET() {
   try {
-    const products = await getShopifyProducts()
+    const products = await getLiveShopifyProducts()
 
     const itemsXml = products
       .flatMap((product) => {

@@ -2,11 +2,12 @@
 
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { profiles, user as userTable, session as sessionTable } from "@/lib/db/schema"
+import { profiles, user as userTable } from "@/lib/db/schema"
 import { getFirebaseAuth } from "@/lib/firebase/admin"
-import { eq } from "drizzle-orm"
-import { headers, cookies } from "next/headers"
+import { and, eq, ne } from "drizzle-orm"
+import { headers } from "next/headers"
 import crypto from "crypto"
+import { createAndSetBetterAuthSession } from "@/lib/auth-session-cookie"
 
 async function getViewer() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -33,7 +34,20 @@ export async function verifyFirebasePhoneForProfile(idToken: string) {
 
     const phone = decoded.phone_number
 
-    // Update user and profile in database
+    // Ensure no other user already owns this verified phone number
+    const conflictingUser = await db
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(and(eq(userTable.phoneNumber, phone), ne(userTable.id, viewer.id)))
+      .limit(1)
+
+    if (conflictingUser.length > 0) {
+      return {
+        success: false,
+        message: "This phone number is already linked to another StarCast account.",
+      }
+    }
+
     await db
       .update(profiles)
       .set({ phone, phoneVerified: true })
@@ -66,7 +80,7 @@ export async function loginWithFirebasePhone(idToken: string) {
 
     const phone = decoded.phone_number
 
-    // Find existing user by phone
+    // Find existing user by verified phone on user table
     const existingUsers = await db
       .select()
       .from(userTable)
@@ -80,17 +94,16 @@ export async function loginWithFirebasePhone(idToken: string) {
       await db.update(userTable).set({ phoneNumberVerified: true }).where(eq(userTable.id, userId))
       await db.update(profiles).set({ phoneVerified: true }).where(eq(profiles.userId, userId))
     } else {
-      // Check if profile exists with phone
+      // Only match existing profile if that phone number was previously verified!
       const existingProfiles = await db
         .select()
         .from(profiles)
-        .where(eq(profiles.phone, phone))
+        .where(and(eq(profiles.phone, phone), eq(profiles.phoneVerified, true)))
         .limit(1)
 
       if (existingProfiles.length > 0) {
         userId = existingProfiles[0].userId
         await db.update(userTable).set({ phoneNumber: phone, phoneNumberVerified: true }).where(eq(userTable.id, userId))
-        await db.update(profiles).set({ phoneVerified: true }).where(eq(profiles.id, existingProfiles[0].id))
       } else {
         // Create new user and profile
         userId = crypto.randomUUID().replace(/-/g, "")
@@ -121,32 +134,18 @@ export async function loginWithFirebasePhone(idToken: string) {
       }
     }
 
-    // Create session token and cookie
-    const token = crypto.randomBytes(32).toString("hex")
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    await createAndSetBetterAuthSession(userId)
 
-    await db.insert(sessionTable).values({
-      id: crypto.randomUUID().replace(/-/g, ""),
-      userId,
-      token,
-      expiresAt,
-    })
-
-    const cookieStore = await cookies()
-    const isProd = process.env.NODE_ENV === "production"
-
-    cookieStore.set("better-auth.session_token", token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      expires: expiresAt,
-    })
+    const [prof] = await db
+      .select({ onboardingCompleted: profiles.onboardingCompleted })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .limit(1)
 
     return {
       success: true,
       message: "Phone verified successfully! Signing you in...",
-      redirectUrl: "/onboarding",
+      redirectUrl: prof?.onboardingCompleted ? "/dashboard" : "/onboarding",
     }
   } catch (err: any) {
     console.error("[Firebase Phone Auth] Error signing in with phone:", err)

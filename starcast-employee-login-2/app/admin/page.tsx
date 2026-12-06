@@ -1415,6 +1415,10 @@ export default function AdminPage() {
                       const releaseDate = ev.escrowReleaseDate ? new Date(ev.escrowReleaseDate) : null
                       const isReadyToRelease = releaseDate ? now >= releaseDate : false
                       const isReleased = ev.escrowStatus === "released"
+                      const isRefundedOrCancelled =
+                        ev.escrowStatus === "refunded" || ev.status === "cancelled"
+                      const onlineGross = typeof ev.onlineGrossCents === "number" ? ev.onlineGrossCents : 0
+                      const onlineNet = typeof ev.onlineNetCents === "number" ? ev.onlineNetCents : 0
 
                       return (
                         <div key={ev.id} className="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1424,12 +1428,18 @@ export default function AdminPage() {
                               <span className="text-xs text-[#ea6f2a] font-semibold">({ev.bandName})</span>
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                                  isReleased
-                                    ? "bg-[#22b573]/20 text-[#22b573] border border-[#22b573]/40"
-                                    : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                  isRefundedOrCancelled
+                                    ? "bg-red-500/20 text-red-300 border border-red-500/40"
+                                    : isReleased
+                                      ? "bg-[#22b573]/20 text-[#22b573] border border-[#22b573]/40"
+                                      : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                                 }`}
                               >
-                                {isReleased ? "Escrow Released" : "Escrow Held"}
+                                {isRefundedOrCancelled
+                                  ? "Cancelled / Refunded"
+                                  : isReleased
+                                    ? "Escrow Released"
+                                    : "Escrow Held"}
                               </span>
                             </div>
 
@@ -1438,19 +1448,19 @@ export default function AdminPage() {
                             </p>
 
                             <p className="text-xs text-[#20efe0] font-mono mt-1">
-                              Inventory: {ev.totalInventory - ev.remainingInventory} / {ev.totalInventory} tickets sold ($
-                              {((ev.priceCents * (ev.totalInventory - ev.remainingInventory)) / 100).toFixed(2)})
+                              Inventory: {ev.totalInventory - ev.remainingInventory} / {ev.totalInventory} claimed • Online Stripe Escrow: $
+                              {(onlineGross / 100).toFixed(2)} gross (${(onlineNet / 100).toFixed(2)} seller net)
                             </p>
 
                             <p className="text-[11px] text-[#9a9fc4] mt-0.5">
                               Escrow Release Time (24h after event end):{" "}
                               <strong>{releaseDate ? releaseDate.toLocaleString() : "24h post-show"}</strong>
-                              {!isReleased && !isReadyToRelease && releaseDate && (
+                              {!isReleased && !isRefundedOrCancelled && !isReadyToRelease && releaseDate && (
                                 <span className="text-amber-400 ml-1.5">
                                   ({Math.ceil((releaseDate.getTime() - now.getTime()) / (1000 * 60 * 60))} hours left)
                                 </span>
                               )}
-                              {!isReleased && isReadyToRelease && !ev.stripeAccountId && (
+                              {!isReleased && !isRefundedOrCancelled && isReadyToRelease && !ev.stripeAccountId && (
                                 <span className="text-amber-300 font-semibold ml-1.5">
                                   • Waiting for seller to link Stripe payout account
                                 </span>
@@ -1459,11 +1469,17 @@ export default function AdminPage() {
                           </div>
 
                           <div className="shrink-0">
-                            {!isReleased && (
+                            {!isReleased && !isRefundedOrCancelled && onlineNet > 0 && (
                               <Button
                                 onClick={async () => {
+                                  if (!isReadyToRelease) {
+                                    const ok = window.confirm(
+                                      `Release $${(onlineNet / 100).toFixed(2)} early before the 24-hour post-event hold completes?`
+                                    )
+                                    if (!ok) return
+                                  }
                                   setEscrowBusy(ev.id)
-                                  const res = await releaseEscrowPayout(ev.id)
+                                  const res = await releaseEscrowPayout(ev.id, { force: !isReadyToRelease })
                                   if (res.success) {
                                     setEscrowFeedback(res.message || "Escrow transferred successfully!")
                                     fetchTicketing()

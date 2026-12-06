@@ -561,11 +561,23 @@ export async function createBandPost(
   const bandRows = await db.select().from(bands).where(eq(bands.id, bandId)).limit(1)
   const band = bandRows[0]
   if (!band) throw new Error("Band not found")
-  // A private page is visible only to its owner, so only the owner can post there.
-  if (!band.isPublic && band.ownerUserId !== userId) throw new Error("Forbidden")
+  const [viewerProf] = await db
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1)
+  const isBandOwnerOrAdmin =
+    band.ownerUserId === userId || Boolean(viewerProf?.isAdmin || viewerProf?.role === "admin")
+
+  // A private page is visible only to its owner/admin, so only they can post there.
+  if (!band.isPublic && !isBandOwnerOrAdmin) throw new Error("Forbidden")
+  // Security: Only the band owner or an admin can attach official audio tracks to a band wall/catalog!
+  const allowedAudioTracks = isBandOwnerOrAdmin && Array.isArray(audioTracks) ? audioTracks : []
   const safeImages = (Array.isArray(images) ? images : []).slice(0, 4)
   const safeContent = (content || "").trim().slice(0, 2500)
-  if (!safeContent && safeImages.length === 0 && audioTracks.length === 0) throw new Error("Post cannot be empty")
+  if (!safeContent && safeImages.length === 0 && allowedAudioTracks.length === 0) {
+    throw new Error("Post cannot be empty")
+  }
 
   const [newPost] = await db
     .insert(bandPosts)
@@ -573,63 +585,65 @@ export async function createBandPost(
       bandId,
       authorUserId: userId,
       content: safeContent,
-      postType: postType || "text",
+      postType: isBandOwnerOrAdmin ? postType || "text" : "text",
       images: safeImages,
-      audioTracks: audioTracks as any,
+      audioTracks: allowedAudioTracks as any,
     })
     .returning()
 
-  // Dispatch live notification to all followers of this band (separate from friendships)
-  try {
-    const followers = await db
-      .select({
-        followerUserId: bandFollows.userId,
-        recipientProfileId: profiles.id,
-      })
-      .from(bandFollows)
-      .innerJoin(profiles, eq(profiles.userId, bandFollows.userId))
-      .where(eq(bandFollows.bandId, bandId))
-
-    const authorProfiles = await db
-      .select({ id: profiles.id })
-      .from(profiles)
-      .where(eq(profiles.userId, userId))
-      .limit(1)
-
-    const authorProfileId = authorProfiles[0]?.id
-
-    if (authorProfileId && followers.length > 0) {
-      const postTitle = `${band.name}||${band.slug || ""}`
-      const snippet =
-        content.trim().slice(0, 160) ||
-        (audioTracks.length > 0
-          ? `🎶 New Track: "${audioTracks[0]?.title || "Original Audio"}"`
-          : images.length > 0
-          ? "📷 Shared new backstage photos"
-          : "New backstage dispatch")
-
-      for (const follower of followers) {
-        if (follower.followerUserId === userId || follower.recipientProfileId === authorProfileId) {
-          continue
-        }
-        await createNotification({
-          recipientProfileId: follower.recipientProfileId,
-          actorProfileId: authorProfileId,
-          type: "band_post",
-          postId: newPost?.id ?? null,
-          postTitle,
-          snippet,
+  // Dispatch live notification to all followers ONLY when the band owner/admin posts an official update
+  if (isBandOwnerOrAdmin) {
+    try {
+      const followers = await db
+        .select({
+          followerUserId: bandFollows.userId,
+          recipientProfileId: profiles.id,
         })
+        .from(bandFollows)
+        .innerJoin(profiles, eq(profiles.userId, bandFollows.userId))
+        .where(eq(bandFollows.bandId, bandId))
+
+      const authorProfiles = await db
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(eq(profiles.userId, userId))
+        .limit(1)
+
+      const authorProfileId = authorProfiles[0]?.id
+
+      if (authorProfileId && followers.length > 0) {
+        const postTitle = `${band.name}||${band.slug || ""}`
+        const snippet =
+          content.trim().slice(0, 160) ||
+          (allowedAudioTracks.length > 0
+            ? `🎶 New Track: "${allowedAudioTracks[0]?.title || "Original Audio"}"`
+            : images.length > 0
+              ? "📷 Shared new backstage photos"
+              : "New backstage dispatch")
+
+        for (const follower of followers) {
+          if (follower.followerUserId === userId || follower.recipientProfileId === authorProfileId) {
+            continue
+          }
+          await createNotification({
+            recipientProfileId: follower.recipientProfileId,
+            actorProfileId: authorProfileId,
+            type: "band_post",
+            postId: newPost?.id ?? null,
+            postTitle,
+            snippet,
+          })
+        }
       }
+    } catch (notifErr) {
+      console.error("Failed to notify band followers of new post:", notifErr)
     }
-  } catch (notifErr) {
-    console.error("Failed to notify band followers of new post:", notifErr)
   }
 
-  // If audio tracks were included, automatically ensure they are registered in band_tracks catalog
-  if (Array.isArray(audioTracks) && audioTracks.length > 0) {
+  // Only sync official audio tracks to band_tracks catalog when posted by the band owner or admin
+  if (isBandOwnerOrAdmin && allowedAudioTracks.length > 0) {
     try {
-      for (const t of audioTracks) {
+      for (const t of allowedAudioTracks) {
         if (!t.audio_url) continue
         const cleanUrl = t.audio_url.trim()
         const trackTitle = (t.title || "Untitled Track").trim()
@@ -694,8 +708,14 @@ export async function deleteBandPost(postId: string) {
   if (!post) throw new Error("Post not found")
   const bandRows = await db.select().from(bands).where(eq(bands.id, post.bandId)).limit(1)
   const band = bandRows[0]
+  const [viewerProf] = await db
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1)
+  const isAdmin = Boolean(viewerProf?.isAdmin || viewerProf?.role === "admin")
   const isOwner = band != null && band.ownerUserId === userId
-  if (post.authorUserId !== userId && !isOwner) throw new Error("Forbidden")
+  if (post.authorUserId !== userId && !isOwner && !isAdmin) throw new Error("Forbidden")
 
   await db.delete(bandPostComments).where(eq(bandPostComments.postId, postId))
   await db.delete(bandPosts).where(eq(bandPosts.id, postId))
@@ -737,8 +757,14 @@ export async function deleteBandComment(commentId: string) {
   if (!comment) throw new Error("Comment not found")
   const bandRows = await db.select().from(bands).where(eq(bands.id, comment.bandId)).limit(1)
   const band = bandRows[0]
+  const [viewerProf] = await db
+    .select({ isAdmin: profiles.isAdmin, role: profiles.role })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1)
+  const isAdmin = Boolean(viewerProf?.isAdmin || viewerProf?.role === "admin")
   const isOwner = band != null && band.ownerUserId === userId
-  if (comment.userId !== userId && !isOwner) throw new Error("Forbidden")
+  if (comment.userId !== userId && !isOwner && !isAdmin) throw new Error("Forbidden")
 
   await db.delete(bandPostComments).where(eq(bandPostComments.id, commentId))
   if (band?.slug) revalidatePath(`/bands/${band.slug}`)

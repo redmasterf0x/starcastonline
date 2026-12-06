@@ -43,6 +43,7 @@ export default async function TicketSellerCentralPage() {
           stripeAccountId: null,
         }
       }
+      myBands={data.myBands || []}
       events={data.events || []}
       orders={data.orders || []}
     />

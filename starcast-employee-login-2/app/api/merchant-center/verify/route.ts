@@ -1,18 +1,28 @@
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams
-  const code = searchParams.get("code") || ""
+  const code = (request.nextUrl.searchParams.get("code") || "").trim()
+  const expectedCode = (process.env.GOOGLE_SITE_VERIFICATION_FILE_CODE || "").trim()
 
-  // When Google checks file verification, it expects:
-  // google-site-verification: google<code_or_hash>.html
-  const content = code ? `google-site-verification: google${code}.html\n` : "google-site-verification\n"
+  // Security: Only confirm verification for an explicitly configured verification token
+  // to prevent third-party Google Search Console / Merchant Center domain hijacking or XSS.
+  if (!expectedCode || !/^[a-zA-Z0-9_-]{8,128}$/.test(code) || code !== expectedCode) {
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+      },
+    })
+  }
 
-  return new NextResponse(content, {
+  return new NextResponse(`google-site-verification: google${code}.html\n`, {
     status: 200,
     headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=86400",
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=3600",
     },
   })
 }

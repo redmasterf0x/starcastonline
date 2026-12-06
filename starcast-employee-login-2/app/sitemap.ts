@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next"
 import { getApprovedArticlesForFeed } from "@/lib/articles-feed"
 import { listPublicBands } from "@/app/actions/band-pages"
+import { getLiveShopifyProducts } from "@/lib/shopify"
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://starcast.online"
@@ -35,6 +36,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }))
   } catch {
     // Fallback if band listing is unavailable
+  }
+
+  // Fetch live Shopify products for sitemap
+  let merchUrls: MetadataRoute.Sitemap = []
+  try {
+    const products = await getLiveShopifyProducts()
+    merchUrls = products
+      .filter((p) => p.handle)
+      .map((p) => ({
+        url: `${baseUrl}/merch/${p.handle}`,
+        lastModified: new Date(),
+        changeFrequency: "weekly" as const,
+        priority: 0.75,
+      }))
+  } catch {
+    // Fallback if Shopify is unavailable
   }
 
   return [
@@ -119,9 +136,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       url: `${baseUrl}/merch`,
       lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
+      changeFrequency: "daily",
+      priority: 0.85,
     },
+    {
+      url: `${baseUrl}/tickets`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.85,
+    },
+    {
+      url: `${baseUrl}/return-policy`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.65,
+    },
+    ...merchUrls,
     ...articleUrls,
     ...bandUrls,
   ]

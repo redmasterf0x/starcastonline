@@ -75,6 +75,7 @@ export default async function TicketsPage() {
     ])
     const hasApprovedBand = myBandRows.some((b) => b.ticketingStatus === "approved")
     const hasPendingBand = myBandRows.some((b) => b.ticketingStatus === "applied")
+    const hasRejectedBand = myBandRows.some((b) => b.ticketingStatus === "rejected")
 
     isApprovedSeller =
       userProfile?.ticketingStatus === "approved" ||
@@ -85,7 +86,7 @@ export default async function TicketsPage() {
       ? "approved"
       : userProfile?.ticketingStatus === "applied" || hasPendingBand
       ? "applied"
-      : userProfile?.ticketingStatus === "rejected"
+      : userProfile?.ticketingStatus === "rejected" || hasRejectedBand
       ? "rejected"
       : "none"
 

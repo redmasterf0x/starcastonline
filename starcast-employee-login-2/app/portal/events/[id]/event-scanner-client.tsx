@@ -10,6 +10,8 @@ import {
   addEventScannerByEmail,
   removeEventScanner,
   recordDoorCashSale,
+  createDoorCardCheckout,
+  verifyAndFulfillDoorCardSale,
 } from "@/app/actions/band-tickets"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -52,6 +54,8 @@ import {
   Trash2,
   Copy,
   Banknote,
+  CreditCard,
+  Smartphone,
   Printer,
 } from "lucide-react"
 
@@ -61,6 +65,7 @@ interface CashSaleOrder {
   quantity: number
   unitPriceCents: number
   totalCents: number
+  paymentMethod?: "cash" | "in_person_card"
   createdAt: Date | string
 }
 
@@ -81,8 +86,14 @@ interface EventScannerClientProps {
   initialCashSales?: {
     ticketsCount: number
     totalCents: number
+    cardTicketsCount?: number
+    cardTotalCents?: number
+    inPersonTicketsCount?: number
+    inPersonTotalCents?: number
     orders: CashSaleOrder[]
   }
+  initialDoorCardSession?: string | null
+  initialDoorCardCancelled?: boolean
 }
 
 function playScanSound(ok: boolean) {
@@ -117,18 +128,38 @@ export function EventScannerClient({
   canManageScanners = false,
   isScannerOnly = false,
   initialScanners = [],
-  initialCashSales = { ticketsCount: 0, totalCents: 0, orders: [] },
+  initialCashSales = {
+    ticketsCount: 0,
+    totalCents: 0,
+    cardTicketsCount: 0,
+    cardTotalCents: 0,
+    inPersonTicketsCount: 0,
+    inPersonTotalCents: 0,
+    orders: [],
+  },
+  initialDoorCardSession = null,
+  initialDoorCardCancelled = false,
 }: EventScannerClientProps) {
   const [event, setEvent] = useState(initialEvent)
   const [instances, setInstances] = useState(initialInstances)
   const [refreshing, setRefreshing] = useState(false)
 
-  // Door Cash Sales state
+  // In-Person Door Sales (Cash + In-Person Credit Card) state
   const [cashSales, setCashSales] = useState(initialCashSales)
+  const [doorPaymentMode, setDoorPaymentMode] = useState<"cash" | "in_person_card">("cash")
   const [cashQty, setCashQty] = useState(1)
   const [cashGuestName, setCashGuestName] = useState("")
   const [cashCustomAmount, setCashCustomAmount] = useState("")
   const [recordingCash, setRecordingCash] = useState(false)
+  const [startingCardCheckout, setStartingCardCheckout] = useState(false)
+  const [doorCardModal, setDoorCardModal] = useState<{
+    sessionId: string
+    checkoutUrl: string
+    qrDataUrl: string
+    quantity: number
+    totalCents: number
+    guestName: string
+  } | null>(null)
   const [cashMsg, setCashMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
   // Ticket scanned confirmation popup
@@ -360,14 +391,18 @@ export function EventScannerClient({
     }
   }
 
-  async function handleRecordCashSale(e: React.FormEvent) {
-    e.preventDefault()
-    if (recordingCash) return
+  async function handleRecordDoorManualSale(
+    e: React.FormEvent | null,
+    explicitMethod?: "cash" | "in_person_card"
+  ) {
+    if (e) e.preventDefault()
+    if (recordingCash || startingCardCheckout) return
+    const method = explicitMethod || doorPaymentMode
     setRecordingCash(true)
     setCashMsg(null)
     try {
       const customCents =
-        cashCustomAmount.trim() !== ""
+        !isScannerOnly && cashCustomAmount.trim() !== ""
           ? Math.max(0, Math.round(parseFloat(cashCustomAmount) * 100))
           : undefined
 
@@ -376,13 +411,15 @@ export function EventScannerClient({
         quantity: cashQty,
         customTotalCents: customCents,
         guestName: cashGuestName,
+        paymentMethod: method,
       })
 
       if (res.success) {
         playScanSound(true)
+        const label = method === "in_person_card" ? "in-person card" : "cash"
         setCashMsg({
           type: "ok",
-          text: `Recorded ${res.ticketsSold} cash ticket(s) — $${((res.totalCents || 0) / 100).toFixed(2)}`,
+          text: `Recorded ${res.ticketsSold} ${label} ticket(s) — $${((res.totalCents || 0) / 100).toFixed(2)} (Checked In)`,
         })
         setCashQty(1)
         setCashGuestName("")
@@ -390,15 +427,134 @@ export function EventScannerClient({
         await refreshData()
       } else {
         playScanSound(false)
-        setCashMsg({ type: "err", text: res.error || "Failed to record cash sale." })
+        setCashMsg({ type: "err", text: res.error || "Failed to record door sale." })
       }
     } catch (err: any) {
       playScanSound(false)
-      setCashMsg({ type: "err", text: err?.message || "Failed to record cash sale." })
+      setCashMsg({ type: "err", text: err?.message || "Failed to record door sale." })
     } finally {
       setRecordingCash(false)
     }
   }
+
+  async function handleStartDoorCardCheckout() {
+    if (startingCardCheckout || recordingCash) return
+    setStartingCardCheckout(true)
+    setCashMsg(null)
+    try {
+      const customCents =
+        !isScannerOnly && cashCustomAmount.trim() !== ""
+          ? Math.max(0, Math.round(parseFloat(cashCustomAmount) * 100))
+          : undefined
+
+      const res = await createDoorCardCheckout({
+        eventId: event.id,
+        quantity: cashQty,
+        customTotalCents: customCents,
+        guestName: cashGuestName,
+      })
+
+      if (res.success && res.checkoutUrl && res.sessionId && res.qrDataUrl) {
+        setDoorCardModal({
+          sessionId: res.sessionId,
+          checkoutUrl: res.checkoutUrl,
+          qrDataUrl: res.qrDataUrl,
+          quantity: res.quantity || cashQty,
+          totalCents: res.totalCents || 0,
+          guestName: res.guestName || cashGuestName || "Door Card Guest",
+        })
+      } else {
+        playScanSound(false)
+        setCashMsg({ type: "err", text: res.error || "Failed to start in-person card checkout." })
+      }
+    } catch (err: any) {
+      playScanSound(false)
+      setCashMsg({ type: "err", text: err?.message || "Failed to start in-person card checkout." })
+    } finally {
+      setStartingCardCheckout(false)
+    }
+  }
+
+  // Handle return from Stripe Checkout on the seller's device (?door_card_session=cs_...)
+  useEffect(() => {
+    if (initialDoorCardCancelled) {
+      setDoorPaymentMode("in_person_card")
+      setCashMsg({ type: "err", text: "In-person card checkout was cancelled before payment completed." })
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", window.location.pathname)
+      }
+      return
+    }
+    if (!initialDoorCardSession) return
+    let cancelled = false
+    setDoorPaymentMode("in_person_card")
+    ;(async () => {
+      const res = await verifyAndFulfillDoorCardSale(initialDoorCardSession)
+      if (cancelled) return
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", window.location.pathname)
+      }
+      if (res.success && res.paid) {
+        playScanSound(true)
+        const firstNum = res.tickets?.[0]?.ticketNumber || 1
+        setScanPopup({
+          ticketNumber: firstNum,
+          holderName: `${res.guestName || "Door Card Guest"} (${res.quantity || 1}x In-Person Card)`,
+          eventTitle: event.title,
+          ticketTier: "general",
+        })
+        setCashMsg({
+          type: "ok",
+          text: `In-person card paid & checked in (${res.quantity || 1}x — $${((res.totalCents || 0) / 100).toFixed(2)})`,
+        })
+        await refreshData()
+      } else if (res.error) {
+        setCashMsg({ type: "err", text: res.error })
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [initialDoorCardSession, initialDoorCardCancelled, event.title, refreshData])
+
+  // Auto-poll while Walk-Up QR modal is open so as soon as guest taps Apple Pay / Google Pay / Card, door chimes & checks them in!
+  useEffect(() => {
+    if (!doorCardModal) return
+    const activeSessionId = doorCardModal.sessionId
+    let stopped = false
+    const timer = setInterval(async () => {
+      if (stopped) return
+      try {
+        const res = await verifyAndFulfillDoorCardSale(activeSessionId)
+        if (!stopped && res.success && res.paid) {
+          stopped = true
+          setDoorCardModal(null)
+          playScanSound(true)
+          const firstNum = res.tickets?.[0]?.ticketNumber || 1
+          setScanPopup({
+            ticketNumber: firstNum,
+            holderName: `${res.guestName || "Door Card Guest"} (${res.quantity || 1}x In-Person Card)`,
+            eventTitle: event.title,
+            ticketTier: "general",
+          })
+          setCashMsg({
+            type: "ok",
+            text: `In-person card paid & checked in (${res.quantity || 1}x — $${((res.totalCents || 0) / 100).toFixed(2)})`,
+          })
+          setCashQty(1)
+          setCashGuestName("")
+          setCashCustomAmount("")
+          await refreshData()
+        }
+      } catch {
+        // Keep polling quietly
+      }
+    }, 3000)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
+  }, [doorCardModal, event.title, refreshData])
 
   const stopCamera = useCallback(() => {
     if (rafRef.current) {
@@ -726,34 +882,99 @@ export function EventScannerClient({
           )}
         </div>
 
-        {/* Door Cash Sales Tracker (Creator, Admin & Assigned Door Scanners) */}
+        {/* In-Person Door Sales Tracker — Cash & In-Person Credit Card (Excluded from Online Sales) */}
         <div className="rounded-3xl border border-emerald-500/30 bg-[#0c0c3f] p-5 sm:p-6 space-y-4 shadow-xl">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[#f5f7ff] flex items-center gap-2">
-                <Banknote className="w-5 h-5 text-emerald-400" />
-                Door Cash Sales
-              </h2>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-[#f5f7ff] flex items-center gap-2">
+                  {doorPaymentMode === "in_person_card" ? (
+                    <CreditCard className="w-5 h-5 text-[#20efe0]" />
+                  ) : (
+                    <Banknote className="w-5 h-5 text-emerald-400" />
+                  )}
+                  In-Person Door Sales
+                </h2>
+                <Badge className="bg-[#20efe0]/15 text-[#20efe0] border border-[#20efe0]/35 text-[10px] font-bold">
+                  Counts as In-Person Only &bull; Not Online Sales
+                </Badge>
+              </div>
               <p className="text-xs text-[#9a9fc4]">
-                Record cash tickets sold at the door. Automatically deducts from remaining inventory and checks guests in.
+                Take Cash or In-Person Credit Card at the door. Deducts remaining inventory, checks guests in immediately, and never counts toward online ticket sales or 24h online escrow.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl border border-[#20205a] bg-[#05052d]/80 px-3.5 py-2 text-right">
-                <p className="text-[10px] uppercase tracking-wider text-[#9a9fc4]">Cash Tickets</p>
-                <p className="text-sm font-black text-white font-mono">{cashSales.ticketsCount}</p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="rounded-xl border border-[#20efe0]/35 bg-[#05052d]/90 px-3.5 py-2 text-right">
+                <p className="text-[10px] uppercase tracking-wider text-[#20efe0]">In-Person Card</p>
+                <p className="text-sm font-black text-white font-mono">
+                  {cashSales.cardTicketsCount ?? 0} tix
+                  {!isScannerOnly && (
+                    <span className="text-[#20efe0] ml-1.5">
+                      &bull; ${((cashSales.cardTotalCents ?? 0) / 100).toFixed(2)}
+                    </span>
+                  )}
+                </p>
               </div>
               <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/30 px-3.5 py-2 text-right">
-                <p className="text-[10px] uppercase tracking-wider text-emerald-300">Cash Collected</p>
-                <p className="text-sm font-black text-emerald-400 font-mono">
-                  ${(cashSales.totalCents / 100).toFixed(2)}
+                <p className="text-[10px] uppercase tracking-wider text-emerald-300">Door Cash</p>
+                <p className="text-sm font-black text-white font-mono">
+                  {cashSales.ticketsCount} tix
+                  {!isScannerOnly && (
+                    <span className="text-emerald-400 ml-1.5">
+                      &bull; ${(cashSales.totalCents / 100).toFixed(2)}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
           </div>
 
-          <form onSubmit={handleRecordCashSale} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          {/* Payment Method Selector */}
+          <div className="inline-flex rounded-2xl bg-[#05052d] border border-[#20205a] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDoorPaymentMode("cash")
+                setCashMsg(null)
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                doorPaymentMode === "cash"
+                  ? "bg-emerald-500 text-[#05051f] shadow-md"
+                  : "text-[#9a9fc4] hover:text-white"
+              }`}
+            >
+              <Banknote className="w-3.5 h-3.5" />
+              Door Cash
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDoorPaymentMode("in_person_card")
+                setCashMsg(null)
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                doorPaymentMode === "in_person_card"
+                  ? "bg-[#20efe0] text-[#05051f] shadow-md"
+                  : "text-[#9a9fc4] hover:text-white"
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              In-Person Credit Card
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              if (doorPaymentMode === "cash") {
+                handleRecordDoorManualSale(e, "cash")
+              } else {
+                e.preventDefault()
+                handleStartDoorCardCheckout()
+              }
+            }}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+          >
             <div className="sm:col-span-2">
               <Label htmlFor="cash-qty" className="text-[11px] text-[#9a9fc4]">
                 Tickets
@@ -771,21 +992,22 @@ export function EventScannerClient({
 
             <div className="sm:col-span-3">
               <Label htmlFor="cash-amt" className="text-[11px] text-[#9a9fc4]">
-                Cash Amount ($ USD)
+                {doorPaymentMode === "in_person_card" ? "Card Amount ($ USD)" : "Cash Amount ($ USD)"}
               </Label>
               <Input
                 id="cash-amt"
                 type="number"
                 min="0"
                 step="0.50"
+                disabled={isScannerOnly}
                 placeholder={(((event.priceCents || 0) * cashQty) / 100).toFixed(2)}
                 value={cashCustomAmount}
                 onChange={(e) => setCashCustomAmount(e.target.value)}
-                className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl text-sm font-mono"
+                className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl text-sm font-mono disabled:opacity-60"
               />
             </div>
 
-            <div className="sm:col-span-4">
+            <div className={doorPaymentMode === "in_person_card" ? "sm:col-span-3" : "sm:col-span-4"}>
               <Label htmlFor="cash-guest" className="text-[11px] text-[#9a9fc4]">
                 Guest Name / Note (Optional)
               </Label>
@@ -793,33 +1015,73 @@ export function EventScannerClient({
                 id="cash-guest"
                 value={cashGuestName}
                 onChange={(e) => setCashGuestName(e.target.value)}
-                placeholder="Door Cash Guest"
+                placeholder={doorPaymentMode === "in_person_card" ? "Door Card Guest" : "Door Cash Guest"}
                 className="mt-1 h-10 bg-[#05052d] border-[#20205a] text-[#f5f7ff] rounded-xl text-sm"
               />
             </div>
 
-            <div className="sm:col-span-3">
-              <Button
-                type="submit"
-                disabled={recordingCash || remaining <= 0}
-                className="w-full bg-emerald-500 hover:bg-emerald-600 text-[#05051f] font-extrabold rounded-xl h-10 text-xs"
-              >
-                {recordingCash ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                ) : (
-                  <Banknote className="w-4 h-4 mr-1.5" />
-                )}
-                {remaining <= 0 ? "Sold Out" : "Log Cash Sale"}
-              </Button>
-            </div>
+            {doorPaymentMode === "cash" ? (
+              <div className="sm:col-span-3">
+                <Button
+                  type="submit"
+                  disabled={recordingCash || remaining <= 0}
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 text-[#05051f] font-extrabold rounded-xl h-10 text-xs"
+                >
+                  {recordingCash ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                  ) : (
+                    <Banknote className="w-4 h-4 mr-1.5" />
+                  )}
+                  {remaining <= 0 ? "Sold Out" : "Log Cash Sale"}
+                </Button>
+              </div>
+            ) : (
+              <div className="sm:col-span-4 flex flex-col sm:flex-row gap-2">
+                <Button
+                  type="submit"
+                  disabled={startingCardCheckout || recordingCash || remaining <= 0}
+                  className="flex-1 bg-[#20efe0] hover:bg-[#19cfc2] text-[#05051f] font-extrabold rounded-xl h-10 text-xs px-3"
+                >
+                  {startingCardCheckout ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                  ) : (
+                    <CreditCard className="w-4 h-4 mr-1.5" />
+                  )}
+                  {remaining <= 0 ? "Sold Out" : "Charge Card / QR"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={recordingCash || startingCardCheckout || remaining <= 0}
+                  onClick={() => handleRecordDoorManualSale(null, "in_person_card")}
+                  title="Log a card swipe/tap already collected on your external Square, Clover, or POS terminal"
+                  className="border-[#20efe0]/40 bg-[#05052d] text-[#20efe0] hover:bg-[#20efe0]/15 font-bold rounded-xl h-10 text-xs px-3 shrink-0"
+                >
+                  {recordingCash ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
+                  ) : (
+                    <Smartphone className="w-3.5 h-3.5 mr-1" />
+                  )}
+                  Log Reader
+                </Button>
+              </div>
+            )}
           </form>
+
+          {doorPaymentMode === "in_person_card" && (
+            <p className="text-[11px] text-[#9a9fc4]">
+              <strong className="text-[#20efe0]">Charge Card / QR:</strong> Tap/enter a card or let the walk-up guest scan a QR for Apple Pay / Google Pay ($0 StarCast fee, instant direct payout to seller).{" "}
+              <strong className="text-[#dbe0fb]">Log Reader:</strong> One-click log when using your own physical Square, Clover, or POS card reader.
+            </p>
+          )}
 
           {cashMsg && (
             <div
-              className={`p-3 rounded-xl text-xs border ${cashMsg.type === "ok"
+              className={`p-3 rounded-xl text-xs border ${
+                cashMsg.type === "ok"
                   ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
                   : "bg-red-950/40 border-red-500/40 text-red-200"
-                }`}
+              }`}
             >
               {cashMsg.text}
             </div>
@@ -827,24 +1089,41 @@ export function EventScannerClient({
 
           {cashSales.orders.length > 0 && (
             <div className="divide-y divide-[#20205a]/70 rounded-2xl border border-[#20205a] bg-[#05052d]/60 overflow-hidden max-h-48 overflow-y-auto">
-              {cashSales.orders.map((ord) => (
-                <div key={ord.id} className="px-4 py-2 flex items-center justify-between gap-3 text-xs">
-                  <div className="min-w-0">
-                    <span className="font-semibold text-[#f5f7ff]">{ord.buyerName}</span>
-                    <span className="text-[#9a9fc4] ml-2">
-                      ({ord.quantity} {ord.quantity === 1 ? "ticket" : "tickets"})
-                    </span>
+              {cashSales.orders.map((ord) => {
+                const isCardOrder = ord.paymentMethod === "in_person_card"
+                return (
+                  <div key={ord.id} className="px-4 py-2 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                      <Badge
+                        variant="outline"
+                        className={
+                          isCardOrder
+                            ? "border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[10px] font-bold px-1.5 py-0"
+                            : "border-emerald-500/40 text-emerald-300 bg-emerald-500/10 text-[10px] font-bold px-1.5 py-0"
+                        }
+                      >
+                        {isCardOrder ? "IN-PERSON CARD" : "CASH"}
+                      </Badge>
+                      <span className="font-semibold text-[#f5f7ff]">{ord.buyerName}</span>
+                      <span className="text-[#9a9fc4]">
+                        ({ord.quantity} {ord.quantity === 1 ? "ticket" : "tickets"})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className={`font-mono font-bold ${
+                          isCardOrder ? "text-[#20efe0]" : "text-emerald-400"
+                        }`}
+                      >
+                        ${(ord.totalCents / 100).toFixed(2)}
+                      </span>
+                      <span className="font-mono text-[#9a9fc4]">
+                        {new Date(ord.createdAt).toLocaleTimeString("en-US", { timeZone: "America/Chicago" })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono font-bold text-emerald-400">
-                      ${(ord.totalCents / 100).toFixed(2)}
-                    </span>
-                    <span className="font-mono text-[#9a9fc4]">
-                      {new Date(ord.createdAt).toLocaleTimeString("en-US", { timeZone: "America/Chicago" })}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
@@ -1044,6 +1323,76 @@ export function EventScannerClient({
           )}
         </div>
       </div>
+
+      {/* In-Person Door Card Checkout & Walk-Up QR Modal */}
+      <Dialog open={!!doorCardModal} onOpenChange={(open) => !open && setDoorCardModal(null)}>
+        <DialogContent className="border-[#20efe0]/50 bg-[#0c0c3f] text-[#f5f7ff] max-w-md p-6 space-y-4 shadow-2xl">
+          <DialogHeader className="space-y-1">
+            <DialogTitle className="text-xl font-black text-white flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[#20efe0]" />
+              In-Person Door Card Payment
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#9a9fc4]">
+              Recorded as <strong className="text-[#20efe0]">In-Person Credit Card</strong> (excluded from Online Ticket Sales &bull; $0 StarCast fee). Auto-checks guest in as soon as paid!
+            </DialogDescription>
+          </DialogHeader>
+
+          {doorCardModal && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#20205a] bg-[#05052d] p-3.5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-white">{doorCardModal.guestName}</p>
+                  <p className="text-[11px] text-[#9a9fc4]">
+                    {doorCardModal.quantity} {doorCardModal.quantity === 1 ? "Door Ticket" : "Door Tickets"} &bull; {event.title}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-lg font-black text-[#20efe0] font-mono">
+                    ${(doorCardModal.totalCents / 100).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#20205a] bg-white p-4 flex flex-col items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={doorCardModal.qrDataUrl}
+                  alt="Scan to pay with Apple Pay, Google Pay, or Card"
+                  className="w-52 h-52 rounded-lg"
+                />
+                <p className="text-[11px] font-bold text-[#090b10] text-center">
+                  Guest scans QR to tap Apple Pay, Google Pay, or Credit Card
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 text-xs text-[#9a9fc4]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#20efe0]" />
+                <span>Waiting for tap / card payment — this screen updates automatically...</span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <Button
+                  asChild
+                  className="flex-1 bg-[#20efe0] hover:bg-[#19cfc2] text-[#05051f] font-extrabold rounded-xl h-10 text-xs"
+                >
+                  <a href={doorCardModal.checkoutUrl}>
+                    <CreditCard className="w-4 h-4 mr-1.5" />
+                    Enter / Tap Card on This Device
+                  </a>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDoorCardModal(null)}
+                  className="border-[#20205a] bg-[#05052d] text-[#9a9fc4] hover:text-white rounded-xl h-10 text-xs"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Ticket Scanned Confirmation Popup */}
       <Dialog open={!!scanPopup} onOpenChange={(open) => !open && setScanPopup(null)}>

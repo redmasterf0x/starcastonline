@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db"
 import { bands } from "@/lib/db/schema"
-import { and, desc, eq } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { getViewerPermissions, requireViewer, requireStaff } from "@/lib/permissions"
 
@@ -32,7 +32,14 @@ function toIso(d: any): string | null {
   }
 }
 
-function serialize(b: typeof bands.$inferSelect) {
+function sanitizeBandLinks(links: any[] | undefined): any[] {
+  if (!Array.isArray(links)) return []
+  return links
+    .filter((l: any) => l && typeof l.url === "string" && /^https?:\/\//i.test(l.url.trim()))
+    .slice(0, 20)
+}
+
+function serialize(b: typeof bands.$inferSelect, includeSensitive = true) {
   return {
     id: b.id,
     owner_user_id: b.ownerUserId,
@@ -42,8 +49,8 @@ function serialize(b: typeof bands.$inferSelect) {
     is_public: Boolean(b.isPublic),
     genre: b.genre ?? "",
     bio: b.bio ?? "",
-    contact_email: b.contactEmail ?? "",
-    contact_phone: b.contactPhone ?? "",
+    contact_email: includeSensitive ? b.contactEmail ?? "" : "",
+    contact_phone: includeSensitive ? b.contactPhone ?? "" : "",
     logo_url: b.logoUrl ?? "",
     banner_url: b.bannerUrl ?? "",
     links: Array.isArray(b.links) ? b.links : [],
@@ -52,9 +59,9 @@ function serialize(b: typeof bands.$inferSelect) {
     youtube_agreement_signed: Boolean(b.youtubeAgreementSigned),
     youtube_agreement_signed_at: toIso(b.youtubeAgreementSignedAt),
     ticketing_status: b.ticketingStatus ?? "none",
-    ticketing_application_notes: b.ticketingApplicationNotes ?? null,
+    ticketing_application_notes: includeSensitive ? b.ticketingApplicationNotes ?? null : null,
     ticketing_applied_at: toIso(b.ticketingAppliedAt),
-    stripe_account_id: b.stripeAccountId ?? null,
+    stripe_account_id: includeSensitive ? b.stripeAccountId ?? null : null,
     stripe_account_status: b.stripeAccountStatus ?? "not_connected",
     music_catalog_enabled: Boolean(b.musicCatalogEnabled),
     music_catalog_title: b.musicCatalogTitle ?? "Original Music & Tracks",
@@ -71,14 +78,14 @@ export async function getMyBands() {
         .select()
         .from(bands)
         .orderBy(desc(bands.createdAt))
-      return rows.map(serialize)
+      return rows.map((b) => serialize(b, true))
     }
     const rows = await db
       .select()
       .from(bands)
       .where(eq(bands.ownerUserId, viewer.userId))
       .orderBy(desc(bands.createdAt))
-    return rows.map(serialize)
+    return rows.map((b) => serialize(b, true))
   } catch (err) {
     console.error("getMyBands error:", err)
     return []
@@ -88,9 +95,9 @@ export async function getMyBands() {
 /** All bands (staff/admin operations + admin management). */
 export async function listAllBands() {
   try {
-    await requireStaff()
+    const viewer = await requireStaff()
     const rows = await db.select().from(bands).orderBy(desc(bands.createdAt))
-    return rows.map(serialize)
+    return rows.map((b) => serialize(b, viewer.isAdmin))
   } catch (err) {
     console.error("listAllBands error:", err)
     return []
@@ -103,16 +110,14 @@ export async function getBand(id: string) {
     const rows = await db.select().from(bands).where(eq(bands.id, id)).limit(1)
     const b = rows[0]
     if (!b) return null
-    // Owners can read their own band; staff/admin can read any band.
     if (b.ownerUserId !== viewer.userId && !viewer.isStaff) return null
-    return serialize(b)
+    return serialize(b, b.ownerUserId === viewer.userId || viewer.isAdmin)
   } catch (err) {
     console.error("getBand error:", err)
     return null
   }
 }
 
-/** Turn a band name into a URL-safe base slug. */
 function slugify(name: string) {
   return name
     .toLowerCase()
@@ -121,12 +126,10 @@ function slugify(name: string) {
     .replace(/(^-+|-+$)/g, "")
 }
 
-/** Find a slug not already taken, appending -2, -3, ... on collision. */
 async function uniqueSlug(base: string) {
   const root = base || "band"
   let candidate = root
   let n = 1
-  // Loop until we find a free slug. Bounded in practice by number of collisions.
   while (true) {
     const existing = await db.select({ id: bands.id }).from(bands).where(eq(bands.slug, candidate)).limit(1)
     if (existing.length === 0) return candidate
@@ -146,7 +149,6 @@ export async function createBand(input: BandInput) {
       return { success: false, error: "Band name is required" }
     }
 
-    // One page per account: strictly enforce one band or artist page per account.
     const existing = await db
       .select({ id: bands.id, name: bands.name })
       .from(bands)
@@ -175,13 +177,13 @@ export async function createBand(input: BandInput) {
         contactPhone: input.contactPhone?.trim() || null,
         logoUrl: input.logoUrl?.trim() || null,
         bannerUrl: input.bannerUrl?.trim() || null,
-        links: Array.isArray(input.links) ? input.links : [],
+        links: sanitizeBandLinks(input.links),
       })
       .returning()
     revalidatePath("/portal")
     revalidatePath("/admin")
     revalidatePath("/bands")
-    const s = serialize(row)
+    const s = serialize(row, true)
     return { success: true, band: s, ...s }
   } catch (err: any) {
     console.error("createBand error:", err)
@@ -189,14 +191,14 @@ export async function createBand(input: BandInput) {
   }
 }
 
-/** Toggle whether a band's public page is visible. Owner or staff/admin. */
+/** Toggle whether a band's public page is visible. Owner or admin only. */
 export async function setBandPublic(id: string, isPublic: boolean) {
   try {
     const viewer = await requireViewer()
     const rows = await db.select().from(bands).where(eq(bands.id, id)).limit(1)
     const b = rows[0]
     if (!b) return { success: false, error: "Band not found" }
-    if (b.ownerUserId !== viewer.userId && !viewer.isStaff) return { success: false, error: "Forbidden" }
+    if (b.ownerUserId !== viewer.userId && !viewer.isAdmin) return { success: false, error: "Forbidden" }
     await db.update(bands).set({ isPublic, updatedAt: new Date() }).where(eq(bands.id, id))
     revalidatePath("/portal")
     revalidatePath("/bands")
@@ -208,28 +210,52 @@ export async function setBandPublic(id: string, isPublic: boolean) {
   }
 }
 
-/** Update a band's profile. Owner or staff/admin. */
+/** Update a band's profile. Owner or admin only, with unique slug enforcement. */
 export async function updateBand(id: string, input: BandInput) {
   try {
     const viewer = await requireViewer()
     const rows = await db.select().from(bands).where(eq(bands.id, id)).limit(1)
     const b = rows[0]
     if (!b) return { success: false, error: "Band not found" }
-    if (b.ownerUserId !== viewer.userId && !viewer.isStaff) return { success: false, error: "Forbidden" }
+    if (b.ownerUserId !== viewer.userId && !viewer.isAdmin) return { success: false, error: "Forbidden" }
+
     const allowedTypes = ["band", "artist", "producer", "dj", "podcast"]
+    const candidateSlug = input.slug
+      ? input.slug
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, "-")
+          .replace(/[^\w\-]+/g, "")
+          .replace(/(^-+|-+$)/g, "")
+      : b.slug
+
+    if (candidateSlug && candidateSlug !== b.slug) {
+      const collision = await db
+        .select({ id: bands.id })
+        .from(bands)
+        .where(eq(bands.slug, candidateSlug))
+        .limit(1)
+      if (collision.length > 0 && collision[0].id !== id) {
+        return {
+          success: false,
+          error: `The URL handle "${candidateSlug}" is already taken by another act.`,
+        }
+      }
+    }
+
     await db
       .update(bands)
       .set({
         name: input.name?.trim() || b.name,
         type: input.type && allowedTypes.includes(input.type) ? input.type : b.type,
-        slug: input.slug ? input.slug.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^\w\-]+/g, "") : b.slug,
+        slug: candidateSlug || b.slug,
         genre: input.genre !== undefined ? (input.genre?.trim() || null) : b.genre,
         bio: input.bio !== undefined ? (input.bio?.trim() || null) : b.bio,
         contactEmail: input.contactEmail !== undefined ? (input.contactEmail?.trim() || null) : b.contactEmail,
         contactPhone: input.contactPhone !== undefined ? (input.contactPhone?.trim() || null) : b.contactPhone,
         logoUrl: input.logoUrl !== undefined ? (input.logoUrl?.trim() || null) : b.logoUrl,
         bannerUrl: input.bannerUrl !== undefined ? (input.bannerUrl?.trim() || null) : b.bannerUrl,
-        links: Array.isArray(input.links) ? input.links : b.links,
+        links: Array.isArray(input.links) ? sanitizeBandLinks(input.links) : b.links,
         musicCatalogEnabled: input.musicCatalogEnabled !== undefined ? input.musicCatalogEnabled : b.musicCatalogEnabled,
         updatedAt: new Date(),
       })
@@ -238,6 +264,7 @@ export async function updateBand(id: string, input: BandInput) {
     revalidatePath("/admin")
     revalidatePath("/bands")
     if (b.slug) revalidatePath(`/bands/${b.slug}`)
+    if (candidateSlug && candidateSlug !== b.slug) revalidatePath(`/bands/${candidateSlug}`)
     return { success: true }
   } catch (err: any) {
     console.error("updateBand error:", err)

@@ -21,6 +21,6 @@ export async function requireAdminRoute(): Promise<
     .where(eq(profiles.userId, session.user.id))
     .limit(1)
 
-  if (!rows[0]?.isAdmin) return { ok: false, status: 403 }
+  if (!rows[0]?.isAdmin && rows[0]?.role !== "admin") return { ok: false, status: 403 }
   return { ok: true, userId: session.user.id }
 }

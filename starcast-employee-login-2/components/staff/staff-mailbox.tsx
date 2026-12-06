@@ -591,9 +591,11 @@ export function StaffMailbox() {
               {/* Message Content */}
               <div className="py-2">
                 {selectedMessage.htmlBody ? (
-                  <div
-                    className="text-xs sm:text-sm text-[#dbe0fb] leading-relaxed max-h-[360px] overflow-y-auto pr-2 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[#20efe0] [&_a]:underline"
-                    dangerouslySetInnerHTML={{ __html: selectedMessage.htmlBody }}
+                  <iframe
+                    title="Email Content"
+                    sandbox=""
+                    srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13.5px;line-height:1.6;color:#dbe0fb;background:transparent;word-break:break-word;}a{color:#20efe0;}img{max-width:100%;height:auto;}</style></head><body>${selectedMessage.htmlBody}</body></html>`}
+                    className="w-full min-h-[220px] max-h-[360px] rounded-xl border border-[#20205a]/40 bg-[#05051f]/40 p-2"
                   />
                 ) : (
                   <p className="text-xs sm:text-sm text-[#dbe0fb] leading-relaxed whitespace-pre-wrap max-h-[360px] overflow-y-auto pr-2">

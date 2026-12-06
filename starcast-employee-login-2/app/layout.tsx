@@ -379,15 +379,15 @@ gtag('js', new Date());`,
         <link rel="dns-prefetch" href="https://i.ytimg.com" />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c") }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteNavJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteNavJsonLd).replace(/</g, "\\u003c") }}
         />
       </head>
       <body className={`font-sans antialiased`}>

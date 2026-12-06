@@ -95,8 +95,60 @@ export function getShopifyStoreDomain(): string {
   const domain =
     process.env.SHOPIFY_STORE_DOMAIN ||
     process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ||
-    "wzcs0f-rt.myshopify.com"
+    "starcastsupply.myshopify.com"
   return domain.replace(/^https?:\/\//, "").replace(/\/$/, "")
+}
+
+export function isTrustedShopifyCheckoutUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false
+  if (rawUrl.startsWith("/merch")) return true
+  try {
+    const u = new URL(rawUrl)
+    if (u.protocol !== "https:") return false
+    const h = u.hostname.toLowerCase()
+    const configuredHost = getShopifyStoreDomain().toLowerCase()
+    return (
+      h === configuredHost ||
+      h.endsWith(".myshopify.com") ||
+      h.endsWith(".shopify.com") ||
+      h === "shop.app" ||
+      h.endsWith(".shop.app") ||
+      h === "starcast.online" ||
+      h.endsWith(".starcast.online")
+    )
+  } catch {
+    return false
+  }
+}
+
+export function matchShopifyVariant(
+  variants: ShopifyProductVariant[] | undefined,
+  selectedSize: string | null,
+  selectedColor: string | null
+): ShopifyProductVariant | undefined {
+  if (!variants || variants.length === 0) return undefined
+  if (variants.length === 1) return variants[0]
+
+  const exactOptionOrSegment = (v: ShopifyProductVariant, kind: "size" | "color", target: string | null) => {
+    if (!target) return true
+    const hasOption = v.selectedOptions?.some((o) => {
+      const n = (o.name || "").toLowerCase()
+      if (kind === "size") return n.includes("size") && o.value === target
+      return (n.includes("color") || n.includes("colour")) && o.value === target
+    })
+    if (hasOption) return true
+    const anyValueMatch = v.selectedOptions?.some((o) => o.value === target)
+    if (anyValueMatch) return true
+    const titleParts = (v.title || "").split("/").map((p) => p.trim())
+    return titleParts.includes(target)
+  }
+
+  const matched = variants.find(
+    (v) => exactOptionOrSegment(v, "size", selectedSize) && exactOptionOrSegment(v, "color", selectedColor)
+  )
+  if (matched) return matched
+
+  return variants.find((v) => v.availableForSale) || variants[0]
 }
 
 function getStorefrontToken(): string | null {
@@ -568,9 +620,10 @@ async function fetchProductsFromRest(): Promise<ShopifyProduct[] | null> {
 }
 
 /**
- * Fetches all live products from StarCast's Shopify Store (GraphQL -> REST -> Fallback)
+ * Fetches strictly live products from StarCast's Shopify Store without demo fallbacks.
+ * Used by Google Merchant Center feeds and sitemaps so placeholder items never leak.
  */
-export async function getShopifyProducts(): Promise<ShopifyProduct[]> {
+export async function getLiveShopifyProducts(): Promise<ShopifyProduct[]> {
   const gqlProducts = await fetchProductsFromGraphQL()
   if (gqlProducts && gqlProducts.length > 0) {
     return gqlProducts
@@ -579,6 +632,18 @@ export async function getShopifyProducts(): Promise<ShopifyProduct[]> {
   const restProducts = await fetchProductsFromRest()
   if (restProducts && restProducts.length > 0) {
     return restProducts
+  }
+
+  return []
+}
+
+/**
+ * Fetches all live products from StarCast's Shopify Store (GraphQL -> REST -> Fallback)
+ */
+export async function getShopifyProducts(): Promise<ShopifyProduct[]> {
+  const live = await getLiveShopifyProducts()
+  if (live.length > 0) {
+    return live
   }
 
   return FALLBACK_STARCAST_PRODUCTS
@@ -767,11 +832,11 @@ export async function createShopifyCart(
     return formatCart(res.data.cartCreate.cart)
   }
 
-  // Fallback: Generate direct cart permalink if GraphQL returns user error
+  // Fallback: Generate direct cart permalink if GraphQL returns user error (empty id so caller does not cache a fake cartId)
   if (lines.length > 0) {
     const permalink = buildShopifyPermalink(lines)
     return {
-      id: "fallback-cart",
+      id: "",
       checkoutUrl: permalink,
       totalQuantity: lines.reduce((acc, l) => acc + l.quantity, 0),
       lines: [],

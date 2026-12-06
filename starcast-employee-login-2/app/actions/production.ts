@@ -40,7 +40,12 @@ async function requireCrew() {
     isAdmin || p?.isEmployee || p?.canManageCalendar || p?.role === "staff" || p?.role === "production"
   )
   if (!p || !isCrew) throw new Error("Forbidden")
-  return { userId, isAdmin, isCrew, canManageCalendar: Boolean(isAdmin || isCrew || p.canManageCalendar) }
+  return {
+    userId,
+    isAdmin,
+    isCrew,
+    canManageCalendar: Boolean(isAdmin || p.canManageCalendar || p.role === "production"),
+  }
 }
 
 /**
@@ -84,7 +89,7 @@ export async function getProductionViewer() {
     userId: session.user.id,
     is_admin: isAdmin,
     is_employee: isCrew,
-    can_manage_calendar: Boolean(isAdmin || isCrew || p?.canManageCalendar),
+    can_manage_calendar: Boolean(isAdmin || p?.canManageCalendar || p?.role === "production"),
   }
 }
 
@@ -369,9 +374,10 @@ export async function deleteProduction(id: string) {
   return { success: true }
 }
 
-/** Clear all productions and crew assignments from the calendar. */
+/** Clear all productions and crew assignments from the calendar (Admin only). */
 export async function clearAllProductions() {
-  await requireCalendarManager()
+  const crew = await requireCrew()
+  if (!crew.isAdmin) throw new Error("Forbidden: Only admins can clear the entire production calendar.")
   await db.delete(productionCrew)
   await db.delete(productions)
   revalidatePath("/production")

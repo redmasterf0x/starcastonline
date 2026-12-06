@@ -24,7 +24,7 @@ interface SalesOrder {
   totalCents: number
   platformFeeCents: number
   netCents: number
-  paymentMethod: "stripe" | "cash"
+  paymentMethod: "stripe" | "cash" | "in_person_card"
   createdAt: string
 }
 
@@ -58,6 +58,7 @@ function buildTimeBuckets(timeframe: Timeframe, now: Date) {
       key: string
       label: string
       stripe: number
+      inPersonCard: number
       cash: number
       net: number
       tickets: number
@@ -76,7 +77,7 @@ function buildTimeBuckets(timeframe: Timeframe, now: Date) {
         hour12: true,
       }).format(dt)
       if (!buckets.has(key)) {
-        buckets.set(key, { key, label, stripe: 0, cash: 0, net: 0, tickets: 0 })
+        buckets.set(key, { key, label, stripe: 0, inPersonCard: 0, cash: 0, net: 0, tickets: 0 })
       }
     }
   } else if (timeframe === "week" || timeframe === "month") {
@@ -92,7 +93,7 @@ function buildTimeBuckets(timeframe: Timeframe, now: Date) {
         day: "numeric",
       }).format(dt)
       if (!buckets.has(key)) {
-        buckets.set(key, { key, label, stripe: 0, cash: 0, net: 0, tickets: 0 })
+        buckets.set(key, { key, label, stripe: 0, inPersonCard: 0, cash: 0, net: 0, tickets: 0 })
       }
     }
   } else {
@@ -110,7 +111,7 @@ function buildTimeBuckets(timeframe: Timeframe, now: Date) {
         year: "2-digit",
       }).format(dt)
       if (!buckets.has(key)) {
-        buckets.set(key, { key, label, stripe: 0, cash: 0, net: 0, tickets: 0 })
+        buckets.set(key, { key, label, stripe: 0, inPersonCard: 0, cash: 0, net: 0, tickets: 0 })
       }
     }
   }
@@ -140,6 +141,8 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
       if (!target) continue
       if (o.paymentMethod === "cash") {
         target.cash += o.totalCents / 100
+      } else if (o.paymentMethod === "in_person_card") {
+        target.inPersonCard += o.totalCents / 100
       } else {
         target.stripe += o.totalCents / 100
       }
@@ -150,6 +153,7 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
     return Array.from(buckets.values()).map((b) => ({
       ...b,
       stripe: Number(b.stripe.toFixed(2)),
+      inPersonCard: Number(b.inPersonCard.toFixed(2)),
       cash: Number(b.cash.toFixed(2)),
       net: Number(b.net.toFixed(2)),
     }))
@@ -163,6 +167,7 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
         name: string
         fullTitle: string
         stripe: number
+        inPersonCard: number
         cash: number
         net: number
         tickets: number
@@ -174,12 +179,15 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
         name: o.eventTitle.length > 22 ? `${o.eventTitle.slice(0, 20)}…` : o.eventTitle,
         fullTitle: o.eventTitle,
         stripe: 0,
+        inPersonCard: 0,
         cash: 0,
         net: 0,
         tickets: 0,
       }
       if (o.paymentMethod === "cash") {
         existing.cash += o.totalCents / 100
+      } else if (o.paymentMethod === "in_person_card") {
+        existing.inPersonCard += o.totalCents / 100
       } else {
         existing.stripe += o.totalCents / 100
       }
@@ -189,11 +197,12 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
     }
 
     return Array.from(buckets.values())
-      .sort((a, b) => b.stripe + b.cash - (a.stripe + a.cash))
+      .sort((a, b) => b.stripe + b.inPersonCard + b.cash - (a.stripe + a.inPersonCard + a.cash))
       .slice(0, 10)
       .map((b) => ({
         ...b,
         stripe: Number(b.stripe.toFixed(2)),
+        inPersonCard: Number(b.inPersonCard.toFixed(2)),
         cash: Number(b.cash.toFixed(2)),
         net: Number(b.net.toFixed(2)),
       }))
@@ -208,7 +217,7 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
             Sales Performance
           </h2>
           <p className="text-xs text-[#9a9fc4]">
-            Live breakdown of your Stripe online and door cash ticket sales based on your active filters.
+            Live breakdown of Online Sales vs. In-Person Card &amp; Door Cash based on your active filters.
           </p>
         </div>
 
@@ -312,6 +321,10 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
                     <stop offset="5%" stopColor="#20efe0" stopOpacity={0.45} />
                     <stop offset="95%" stopColor="#20efe0" stopOpacity={0.02} />
                   </linearGradient>
+                  <linearGradient id="doorCardGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.02} />
+                  </linearGradient>
                   <linearGradient id="cashGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#34d399" stopOpacity={0.45} />
                     <stop offset="95%" stopColor="#34d399" stopOpacity={0.02} />
@@ -347,11 +360,20 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
                 <Area
                   type="monotone"
                   dataKey="stripe"
-                  name="Stripe Online"
+                  name="Online Sales"
                   stackId="1"
                   stroke="#20efe0"
                   strokeWidth={2}
                   fill="url(#stripeGrad)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="inPersonCard"
+                  name="In-Person Card"
+                  stackId="1"
+                  stroke="#a78bfa"
+                  strokeWidth={2}
+                  fill="url(#doorCardGrad)"
                 />
                 <Area
                   type="monotone"
@@ -437,9 +459,17 @@ export function SellerSalesChart({ orders }: SalesChartProps) {
                   <>
                     <Bar
                       dataKey="stripe"
-                      name="Stripe Online"
+                      name="Online Sales"
                       stackId="a"
                       fill="#20efe0"
+                      radius={[0, 0, 0, 0]}
+                      maxBarSize={48}
+                    />
+                    <Bar
+                      dataKey="inPersonCard"
+                      name="In-Person Card"
+                      stackId="a"
+                      fill="#a78bfa"
                       radius={[0, 0, 0, 0]}
                       maxBarSize={48}
                     />

@@ -26,8 +26,8 @@ export default async function MerchPage() {
     getShopifyProducts(),
     getShopifyStoreInfo().catch(() => ({
       name: "StarCast Supply Company",
-      domain: "starcastonline.myshopify.com",
-      storeUrl: "https://starcastonline.myshopify.com",
+      domain: "starcastsupply.myshopify.com",
+      storeUrl: "https://starcastsupply.myshopify.com",
     })),
   ])
 

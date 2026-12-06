@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import crypto from "crypto"
 import { db } from "@/lib/db"
 import { productions, productionCrew, profiles } from "@/lib/db/schema"
 import { and, gte, inArray, isNull, lte, eq } from "drizzle-orm"
@@ -8,10 +9,15 @@ import { sendSms, isSmsConfigured } from "@/lib/sms"
 const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_build_placeholder")
 
 export async function GET(req: NextRequest) {
-  // Protect: cron caller or manual calls with CRON_SECRET
-  const authHeader = req.headers.get("authorization")
-  const cronSecret = process.env.CRON_SECRET
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  // Protect: fail-closed unless CRON_SECRET matches Authorization Bearer header
+  const authHeader = req.headers.get("authorization") || ""
+  const cronSecret = process.env.CRON_SECRET?.trim()
+  const expected = cronSecret ? `Bearer ${cronSecret}` : ""
+  if (
+    !cronSecret ||
+    authHeader.length !== expected.length ||
+    !crypto.timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected))
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

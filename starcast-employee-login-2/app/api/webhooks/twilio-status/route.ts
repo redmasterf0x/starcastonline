@@ -1,33 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 
-/**
- * Twilio Status Callback webhook.
- *
- * Twilio POSTs here after each message delivery attempt.
- * MessageStatus values: queued | sending | sent | delivered | undelivered | failed
- *
- * To register this URL in Twilio:
- * 1. Go to console.twilio.com → Phone Numbers → Manage → Active Numbers
- * 2. Click your sender number
- * 3. Under "Messaging" → "A Message Comes In" — you can optionally set this URL here too
- * 4. More reliably: pass StatusCallback in the API call (already done in lib/sms.ts)
- *
- * Webhook URL to paste in Twilio:
- *   https://<your-domain>/api/webhooks/twilio-status
- */
-
-function twilioSignatureValid(req: NextRequest, body: string): boolean {
-  const authToken = process.env.TWILIO_AUTH_TOKEN
-  if (!authToken) return false
-
-  const twilioSig = req.headers.get("x-twilio-signature")
-  if (!twilioSig) return false
-
-  // Reconstruct the full URL Twilio signed.
-  const url = req.url
-
-  // Twilio signature = HMAC-SHA1 of (url + sorted params concatenated)
+function verifyTwilioSignatureForUrl(url: string, authToken: string, twilioSig: string, body: string): boolean {
   const params = Object.fromEntries(new URLSearchParams(body))
   const sortedKeys = Object.keys(params).sort()
   const signingStr = url + sortedKeys.map((k) => k + params[k]).join("")
@@ -37,13 +11,35 @@ function twilioSignatureValid(req: NextRequest, body: string): boolean {
     .update(signingStr)
     .digest("base64")
 
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(twilioSig))
+  const a = Buffer.from(expected)
+  const b = Buffer.from(twilioSig)
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
+function twilioSignatureValid(req: NextRequest, body: string): boolean {
+  const authToken = process.env.TWILIO_AUTH_TOKEN
+  if (!authToken) return false
+
+  const twilioSig = req.headers.get("x-twilio-signature")
+  if (!twilioSig) return false
+
+  const parsed = new URL(req.url)
+  const fwdProto = (req.headers.get("x-forwarded-proto") || "https").split(",")[0].trim()
+  const fwdHost = (req.headers.get("x-forwarded-host") || req.headers.get("host") || parsed.host).split(",")[0].trim()
+  const publicUrl = `${fwdProto}://${fwdHost}${parsed.pathname}${parsed.search}`
+  const canonicalUrl = `${process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"}${parsed.pathname}${parsed.search}`
+
+  return (
+    verifyTwilioSignatureForUrl(publicUrl, authToken, twilioSig, body) ||
+    verifyTwilioSignatureForUrl(canonicalUrl, authToken, twilioSig, body) ||
+    verifyTwilioSignatureForUrl(req.url, authToken, twilioSig, body)
+  )
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.text()
 
-  // Validate Twilio signature in production.
   if (process.env.NODE_ENV === "production") {
     if (!twilioSignatureValid(req, body)) {
       console.log("[twilio-webhook] invalid signature — rejected")
@@ -62,14 +58,11 @@ export async function POST(req: NextRequest) {
     ErrorMessage: ErrorMessage || null,
   })
 
-  // Logs confirm delivery in Google Cloud / Firebase logging.
   if (MessageStatus === "failed" || MessageStatus === "undelivered") {
     console.log(
-      `[twilio-webhook] DELIVERY FAILURE — to: ${To}, sid: ${MessageSid}, ` +
-        `code: ${ErrorCode}, msg: ${ErrorMessage}`,
+      `[twilio-webhook] DELIVERY FAILURE — to: ${To}, sid: ${MessageSid}, code: ${ErrorCode}, msg: ${ErrorMessage}`
     )
   }
 
-  // Twilio expects a 200 (empty body or TwiML). We return empty 200.
   return new NextResponse(null, { status: 200 })
 }

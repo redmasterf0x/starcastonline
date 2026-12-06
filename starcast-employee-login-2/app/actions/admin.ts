@@ -26,7 +26,7 @@ async function requireAdmin() {
     .where(eq(profiles.userId, session.user.id))
     .limit(1)
   const profile = rows[0]
-  if (!profile?.isAdmin) throw new Error("Forbidden")
+  if (!profile?.isAdmin && profile?.role !== "admin") throw new Error("Forbidden")
   return session.user
 }
 
@@ -188,17 +188,21 @@ export async function adminSetRole(profileId: string, role: "admin" | "staff" | 
 
 export async function adminPromoteUser(profileId: string) {
   await requireAdmin()
-  await db.update(profiles).set({ isEmployee: true }).where(eq(profiles.id, profileId))
+  const [target] = await db.select({ role: profiles.role, isAdmin: profiles.isAdmin }).from(profiles).where(eq(profiles.id, profileId)).limit(1)
+  const nextRole = target?.isAdmin || target?.role === "admin" ? "admin" : target?.role === "production" ? "production" : "staff"
+  await db.update(profiles).set({ isEmployee: true, role: nextRole }).where(eq(profiles.id, profileId))
   await ensureStaffEmail(profileId)
   return { success: true }
 }
 
 export async function adminDemoteUser(profileId: string) {
   await requireAdmin()
-  // Removing staff status also revokes every staff-only permission.
+  const [target] = await db.select({ isAdmin: profiles.isAdmin, role: profiles.role }).from(profiles).where(eq(profiles.id, profileId)).limit(1)
+  const nextRole = target?.isAdmin || target?.role === "admin" ? "admin" : "user"
+  // Removing staff status also revokes every staff-only permission and resets non-admin role to 'user'.
   await db
     .update(profiles)
-    .set({ isEmployee: false, canWriteArticles: false, canManageCalendar: false })
+    .set({ isEmployee: false, canWriteArticles: false, canManageCalendar: false, role: nextRole })
     .where(eq(profiles.id, profileId))
   return { success: true }
 }
@@ -240,31 +244,43 @@ export async function adminSetPermission(
   const allowed: PermissionField[] = ["isEmployee", "isAdmin", "canWriteArticles", "canManageCalendar"]
   if (!allowed.includes(field)) throw new Error("Invalid permission")
 
+  const [targetRow] = await db
+    .select({ userId: profiles.userId, isAdmin: profiles.isAdmin, isEmployee: profiles.isEmployee, role: profiles.role })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .limit(1)
+
   // Prevent an admin from removing their own admin access (avoid lockout).
   if (field === "isAdmin" && value === false) {
-    const rows = await db
-      .select({ userId: profiles.userId })
-      .from(profiles)
-      .where(eq(profiles.id, profileId))
-      .limit(1)
-    if (rows[0]?.userId === admin.id) {
+    if (targetRow?.userId === admin.id) {
       throw new Error("You cannot remove your own admin access")
     }
   }
 
-  const patch: Partial<Record<
-    "isEmployee" | "isAdmin" | "canWriteArticles" | "canManageCalendar",
-    boolean
-  >> = { [field]: value }
+  const patch: Record<string, any> = { [field]: value }
 
+  if (field === "isAdmin") {
+    if (value === true) {
+      patch.role = "admin"
+    } else {
+      patch.role = targetRow?.isEmployee ? "staff" : "user"
+    }
+  }
   // Granting a staff-only permission implies the person is staff.
   if (value && (field === "canWriteArticles" || field === "canManageCalendar")) {
     patch.isEmployee = true
+    if (targetRow?.role === "user") patch.role = "staff"
   }
-  // Revoking staff status revokes every staff-only permission.
+  // Revoking staff status revokes every staff-only permission and resets non-admin role.
   if (field === "isEmployee" && value === false) {
     patch.canWriteArticles = false
     patch.canManageCalendar = false
+    if (!targetRow?.isAdmin && targetRow?.role !== "admin") {
+      patch.role = "user"
+    }
+  }
+  if (field === "isEmployee" && value === true && targetRow?.role === "user") {
+    patch.role = "staff"
   }
 
   await db.update(profiles).set(patch).where(eq(profiles.id, profileId))
@@ -316,10 +332,12 @@ async function articlesWithAuthor(approved: boolean, limit?: number) {
 }
 
 export async function adminListPendingArticles() {
+  await requireAdmin()
   return articlesWithAuthor(false)
 }
 
 export async function adminListApprovedArticles() {
+  await requireAdmin()
   return articlesWithAuthor(true, 25)
 }
 

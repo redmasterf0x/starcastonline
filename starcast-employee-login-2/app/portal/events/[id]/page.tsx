@@ -6,20 +6,23 @@ export const dynamic = "force-dynamic"
 
 export default async function SellerEventPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ door_card_session?: string; door_card_cancelled?: string }>
 }) {
-  const { id } = await params
+  const [{ id }, sp] = await Promise.all([params, searchParams])
   const res = await getEventScannerData(id)
 
   if (!res.success || !res.event || !res.band) {
-    if (res.error === "Unauthorized") {
+    const errMsg = res.error || ""
+    if (errMsg === "Unauthorized" || errMsg.toLowerCase().includes("authentication")) {
       redirect(`/login?redirect=/portal/events/${id}`)
     }
-    if (res.error === "Event not found") {
+    if (errMsg === "Event not found") {
       notFound()
     }
-    redirect("/tickets/seller-central")
+    redirect("/tickets")
   }
 
   return (
@@ -31,7 +34,19 @@ export default async function SellerEventPage({
       canManageScanners={Boolean(res.canManageScanners)}
       isScannerOnly={Boolean(res.isScannerOnly)}
       initialScanners={res.scanners || []}
-      initialCashSales={res.cashSales || { ticketsCount: 0, totalCents: 0, orders: [] }}
+      initialCashSales={
+        res.cashSales || {
+          ticketsCount: 0,
+          totalCents: 0,
+          cardTicketsCount: 0,
+          cardTotalCents: 0,
+          inPersonTicketsCount: 0,
+          inPersonTotalCents: 0,
+          orders: [],
+        }
+      }
+      initialDoorCardSession={sp?.door_card_session || null}
+      initialDoorCardCancelled={sp?.door_card_cancelled === "1"}
     />
   )
 }

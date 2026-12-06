@@ -1,14 +1,20 @@
 import { NextResponse } from "next/server"
-import { getShopifyProducts, getShopifyStoreDomain } from "@/lib/shopify"
+import { getLiveShopifyProducts, getShopifyStoreDomain } from "@/lib/shopify"
+import { requireAdminRoute } from "@/lib/require-admin-route"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
+  const guard = await requireAdminRoute()
+  if (!guard.ok) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: guard.status })
+  }
+
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "https://starcast.online"
   const shopifyDomain = getShopifyStoreDomain()
 
   try {
-    const products = await getShopifyProducts()
+    const products = await getLiveShopifyProducts()
 
     return NextResponse.json({
       status: "ready",

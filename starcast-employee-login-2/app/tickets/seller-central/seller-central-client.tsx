@@ -68,6 +68,12 @@ interface SellerCentralProps {
   sellerApplicationNotes?: string
   defaultOrganizerName?: string
   stripeStatus: SellerStripeStatus
+  myBands?: Array<{
+    id: string
+    name: string
+    slug: string | null
+    ticketingStatus?: string
+  }>
   events: Array<{
     id: string
     bandId: string
@@ -107,14 +113,18 @@ interface SellerCentralProps {
     totalCents: number
     platformFeeCents: number
     netCents: number
-    paymentMethod: "stripe" | "cash"
+    paymentMethod: "stripe" | "cash" | "in_person_card"
     stripeRef: string
     createdAt: string
   }>
 }
 
 function csvEscape(val: string | number | null | undefined): string {
-  const str = String(val ?? "")
+  let str = String(val ?? "")
+  // Prevent CSV spreadsheet formula injection in Excel / Google Sheets
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`
   }
@@ -128,12 +138,13 @@ export function SellerCentralClient({
   sellerApplicationNotes = "",
   defaultOrganizerName = "",
   stripeStatus,
+  myBands = [],
   events,
   orders,
 }: SellerCentralProps) {
   const router = useRouter()
   const [selectedYear, setSelectedYear] = useState<string>("all")
-  const [paymentFilter, setPaymentFilter] = useState<"all" | "stripe" | "cash">("all")
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "stripe" | "in_person_card" | "cash">("all")
   const [search, setSearch] = useState("")
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
@@ -158,6 +169,7 @@ export function SellerCentralClient({
   const [createdEventId, setCreatedEventId] = useState<string | null>(null)
   const [createdPhysicalCount, setCreatedPhysicalCount] = useState<number>(0)
   const [form, setForm] = useState({
+    bandId: "",
     title: "",
     organizerName: defaultOrganizerName,
     description: "",
@@ -277,7 +289,7 @@ export function SellerCentralClient({
     setCreating(true)
     setCreateError("")
     try {
-      const res = await createBandEvent(null, {
+      const res = await createBandEvent(form.bandId || null, {
         title: form.title,
         organizerName: form.organizerName,
         description: form.description,
@@ -317,6 +329,7 @@ export function SellerCentralClient({
       setCreatedPhysicalCount(res.physicalTicketsCount || 0)
       setCreateOpen(false)
       setForm({
+        bandId: "",
         title: "",
         organizerName: defaultOrganizerName,
         description: "",
@@ -405,6 +418,7 @@ export function SellerCentralClient({
     let tickets = 0
     let grossCents = 0
     let stripeCents = 0
+    let doorCardCents = 0
     let cashCents = 0
     let feeCents = 0
     let netCents = 0
@@ -414,9 +428,10 @@ export function SellerCentralClient({
       feeCents += o.platformFeeCents
       netCents += o.netCents
       if (o.paymentMethod === "cash") cashCents += o.totalCents
+      else if (o.paymentMethod === "in_person_card") doorCardCents += o.totalCents
       else stripeCents += o.totalCents
     }
-    return { tickets, grossCents, stripeCents, cashCents, feeCents, netCents }
+    return { tickets, grossCents, stripeCents, doorCardCents, cashCents, feeCents, netCents }
   }, [filteredOrders])
 
   function handleExportTaxCsv() {
@@ -447,7 +462,13 @@ export function SellerCentralClient({
       csvEscape(o.venueName),
       csvEscape(o.eventDate ? new Date(o.eventDate).toISOString().slice(0, 10) : ""),
       csvEscape(o.ticketTier === "vip" ? "VIP (Table Bar & Food)" : "General Admission"),
-      csvEscape(o.paymentMethod === "cash" ? "Door Cash / Physical" : "Stripe Online"),
+      csvEscape(
+        o.paymentMethod === "in_person_card"
+          ? "In-Person Credit Card"
+          : o.paymentMethod === "cash"
+            ? "Door Cash"
+            : "Stripe Online"
+      ),
       csvEscape(o.quantity),
       csvEscape((o.unitPriceCents / 100).toFixed(2)),
       csvEscape((o.totalCents / 100).toFixed(2)),
@@ -814,10 +835,11 @@ export function SellerCentralClient({
         )}
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
           <KpiCard icon={<Ticket className="w-4 h-4 text-[#ea6f2a]" />} label="Tickets Sold" value={String(totals.tickets)} />
           <KpiCard icon={<DollarSign className="w-4 h-4 text-[#ffd166]" />} label="Gross Sales" value={`$${(totals.grossCents / 100).toFixed(2)}`} />
-          <KpiCard icon={<CreditCard className="w-4 h-4 text-[#20efe0]" />} label="Stripe Online" value={`$${(totals.stripeCents / 100).toFixed(2)}`} />
+          <KpiCard icon={<CreditCard className="w-4 h-4 text-[#20efe0]" />} label="Online Sales" value={`$${(totals.stripeCents / 100).toFixed(2)}`} />
+          <KpiCard icon={<CreditCard className="w-4 h-4 text-violet-400" />} label="In-Person Card" value={`$${(totals.doorCardCents / 100).toFixed(2)}`} />
           <KpiCard icon={<Banknote className="w-4 h-4 text-emerald-400" />} label="Door Cash" value={`$${(totals.cashCents / 100).toFixed(2)}`} />
           <KpiCard icon={<ShieldCheck className="w-4 h-4 text-emerald-300" />} label="Net Revenue" value={`$${(totals.netCents / 100).toFixed(2)}`} />
         </div>
@@ -1002,7 +1024,7 @@ export function SellerCentralClient({
                           >
                             <Link href={`/portal/events/${ev.id}`}>
                               <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                              Scan &amp; Cash Sales
+                              Scan &amp; Door Sales
                             </Link>
                           </Button>
                           <Button
@@ -1096,7 +1118,8 @@ export function SellerCentralClient({
                 {(
                   [
                     { id: "all", label: "All" },
-                    { id: "stripe", label: "Stripe" },
+                    { id: "stripe", label: "Online" },
+                    { id: "in_person_card", label: "In-Person Card" },
                     { id: "cash", label: "Cash" },
                   ] as const
                 ).map((t) => (
@@ -1116,7 +1139,7 @@ export function SellerCentralClient({
 
           {filteredOrders.length === 0 ? (
             <div className="py-10 text-center text-sm text-[#9a9fc4] border border-dashed border-[#20205a] rounded-2xl">
-              No paid or cash ticket orders match your current filters.
+              No ticket orders match your current filters.
             </div>
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-[#20205a] bg-[#05052d]/60">
@@ -1159,10 +1182,16 @@ export function SellerCentralClient({
                           className={
                             o.paymentMethod === "cash"
                               ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10 text-[10px]"
-                              : "border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[10px]"
+                              : o.paymentMethod === "in_person_card"
+                                ? "border-violet-400/45 text-violet-300 bg-violet-500/15 text-[10px]"
+                                : "border-[#20efe0]/40 text-[#20efe0] bg-[#20efe0]/10 text-[10px]"
                           }
                         >
-                          {o.paymentMethod === "cash" ? "Door Cash" : "Stripe Online"}
+                          {o.paymentMethod === "cash"
+                            ? "Door Cash"
+                            : o.paymentMethod === "in_person_card"
+                              ? "In-Person Card"
+                              : "Stripe Online"}
                         </Badge>
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-white">{o.quantity}</td>
@@ -1229,6 +1258,35 @@ export function SellerCentralClient({
                 />
               </div>
             </div>
+
+            {myBands.length > 0 && (
+              <div>
+                <Label htmlFor="sc-band-link" className="text-xs text-[#20efe0]">
+                  Link to Artist / Band Page (Optional)
+                </Label>
+                <select
+                  id="sc-band-link"
+                  value={form.bandId}
+                  onChange={(e) => {
+                    const nextBandId = e.target.value
+                    const selectedBand = myBands.find((b) => b.id === nextBandId)
+                    setForm({
+                      ...form,
+                      bandId: nextBandId,
+                      organizerName: selectedBand ? selectedBand.name : form.organizerName,
+                    })
+                  }}
+                  className="mt-1 w-full h-10 rounded-md border border-[#20205a] bg-[#05052d] px-3 text-sm text-[#f5f7ff]"
+                >
+                  <option value="">Standalone Event (Not linked to a band page)</option>
+                  {myBands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} {b.slug ? `(/bands/${b.slug})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

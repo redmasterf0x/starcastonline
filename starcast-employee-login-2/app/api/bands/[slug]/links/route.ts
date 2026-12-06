@@ -2,7 +2,26 @@ import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { bandLinks, bands } from "@/lib/db/schema"
 import { getViewerPermissions } from "@/lib/permissions"
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
+
+function sanitizeSafeExternalUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : !trimmed.includes(":") && trimmed.includes(".")
+      ? `https://${trimmed}`
+      : null
+  if (!candidate) return null
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
 
 /** GET /api/bands/[slug]/links */
 export async function GET(
@@ -44,20 +63,24 @@ export async function POST(
     .then((r) => r[0])
   if (!band) return NextResponse.json({ error: "Band not found" }, { status: 404 })
 
-  // Permissions: owner, admin or staff
-  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin || viewer.isStaff
+  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin
   if (!canEdit) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const body = await request.json()
   const { label, url, icon, position } = body
+  const safeUrl = sanitizeSafeExternalUrl(url)
+  if (!label?.trim() || !safeUrl) {
+    return NextResponse.json({ error: "Valid label and https:// URL required" }, { status: 400 })
+  }
+
   const [newLink] = await db
     .insert(bandLinks)
     .values({
       bandId: band.id,
-      label,
-      url,
-      icon: icon ?? null,
-      position: position ?? 0,
+      label: String(label).trim().slice(0, 120),
+      url: safeUrl,
+      icon: icon ? String(icon).slice(0, 60) : null,
+      position: Number.isFinite(Number(position)) ? Math.floor(Number(position)) : 0,
     })
     .returning()
 
@@ -82,7 +105,7 @@ export async function PUT(
     .then((r) => r[0])
   if (!band) return NextResponse.json({ error: "Band not found" }, { status: 404 })
 
-  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin || viewer.isStaff
+  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin
   if (!canEdit) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const body = await request.json()
@@ -93,22 +116,31 @@ export async function PUT(
   }
 
   const { label, url, icon, position } = body
-  await db
+  let safeUrl: string | undefined = undefined
+  if (url !== undefined) {
+    const validated = sanitizeSafeExternalUrl(url)
+    if (!validated) {
+      return NextResponse.json({ error: "Invalid link URL; must be https:// or http://" }, { status: 400 })
+    }
+    safeUrl = validated
+  }
+
+  const [updated] = await db
     .update(bandLinks)
     .set({
-      ...(label !== undefined ? { label } : {}),
-      ...(url !== undefined ? { url } : {}),
-      ...(icon !== undefined ? { icon } : {}),
-      ...(position !== undefined ? { position } : {}),
+      ...(label !== undefined ? { label: String(label).trim().slice(0, 120) } : {}),
+      ...(safeUrl !== undefined ? { url: safeUrl } : {}),
+      ...(icon !== undefined ? { icon: icon ? String(icon).slice(0, 60) : null } : {}),
+      ...(position !== undefined && Number.isFinite(Number(position))
+        ? { position: Math.floor(Number(position)) }
+        : {}),
     })
-    .where(eq(bandLinks.id, linkId))
+    .where(and(eq(bandLinks.id, linkId), eq(bandLinks.bandId, band.id)))
+    .returning()
 
-  const updated = await db
-    .select()
-    .from(bandLinks)
-    .where(eq(bandLinks.id, linkId))
-    .limit(1)
-    .then((r) => r[0])
+  if (!updated) {
+    return NextResponse.json({ error: "Link not found for this band" }, { status: 404 })
+  }
 
   return NextResponse.json(updated)
 }
@@ -131,7 +163,7 @@ export async function DELETE(
     .then((r) => r[0])
   if (!band) return NextResponse.json({ error: "Band not found" }, { status: 404 })
 
-  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin || viewer.isStaff
+  const canEdit = band.ownerUserId === viewer.userId || viewer.isAdmin
   if (!canEdit) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const urlObj = new URL(request.url)
@@ -147,6 +179,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Missing link id" }, { status: 400 })
   }
 
-  await db.delete(bandLinks).where(eq(bandLinks.id, linkId))
+  await db
+    .delete(bandLinks)
+    .where(and(eq(bandLinks.id, linkId), eq(bandLinks.bandId, band.id)))
   return NextResponse.json({ success: true })
 }

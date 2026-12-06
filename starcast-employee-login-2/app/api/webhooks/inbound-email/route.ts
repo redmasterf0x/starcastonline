@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { profiles, inboxMessages } from "@/lib/db/schema"
 import { eq, ilike, or } from "drizzle-orm"
 import { Webhook } from "svix"
+import { sanitizeInboundEmailHtml } from "@/lib/html-sanitize"
 
 export const dynamic = "force-dynamic"
 
@@ -43,7 +44,10 @@ export async function POST(req: Request) {
 
     let payload: any = null
 
-    if (svix_id && svix_timestamp && svix_signature) {
+    if (secret) {
+      if (!svix_id || !svix_timestamp || !svix_signature) {
+        return NextResponse.json({ error: "Missing webhook signature headers" }, { status: 401 })
+      }
       try {
         const wh = new Webhook(secret)
         const verified = wh.verify(payloadString, {
@@ -53,12 +57,8 @@ export async function POST(req: Request) {
         })
         payload = typeof verified === "string" ? JSON.parse(verified) : verified
       } catch (err: any) {
-        console.warn("[Webhook Svix Verify Warning]:", err?.message)
-        try {
-          payload = JSON.parse(payloadString)
-        } catch {
-          return NextResponse.json({ ok: true, skipped: true, reason: "Invalid JSON payload" })
-        }
+        console.warn("[Webhook Svix Verify Rejected]:", err?.message)
+        return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 })
       }
     } else {
       try {
@@ -143,7 +143,11 @@ export async function POST(req: Request) {
             : ""
 
     // 4. Fetch full inbound message content from Resend Receiving API (Resend webhooks only carry metadata!)
-    const emailId = data?.email_id || data?.id || payload?.email_id || null
+    const rawEmailId = data?.email_id || data?.id || payload?.email_id || null
+    const emailId =
+      typeof rawEmailId === "string" && /^[a-zA-Z0-9_-]{6,120}$/.test(rawEmailId.trim())
+        ? rawEmailId.trim()
+        : null
     const resendApiKey = process.env.RESEND_API_KEY
 
     if (emailId && resendApiKey && !resendApiKey.startsWith("re_dummy")) {
@@ -214,6 +218,7 @@ export async function POST(req: Request) {
     if (!textBody.trim() && !htmlBody.trim()) {
       textBody = "(No message body)"
     }
+    htmlBody = sanitizeInboundEmailHtml(htmlBody)
 
     // Match recipient to staff member profile in Postgres
     let staffProfileId: string | null = null

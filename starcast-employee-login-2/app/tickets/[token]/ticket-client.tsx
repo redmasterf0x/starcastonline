@@ -64,10 +64,13 @@ interface TicketClientProps {
   }
   order: {
     id: string
-    buyerName: string
-    buyerEmail: string
+    buyerName?: string
+    buyerEmail?: string
+    ticketTier?: string
     quantity: number
+    unitPriceCents?: number
     totalCents: number
+    status?: string
     createdAt: Date
   }
   qrDataUrl: string
@@ -105,8 +108,21 @@ export function TicketClient({
     }
   }
 
-  const isValid = ticket.status === "valid"
-  const isCheckedIn = ticket.status === "checked_in"
+  const isCancelledOrRefunded =
+    ticket.status === "cancelled" ||
+    ticket.status === "refunded" ||
+    order.status === "refunded" ||
+    order.status === "cancelled" ||
+    event.status === "cancelled"
+  const isPendingEvent = event.status === "pending_approval"
+  const isValid = ticket.status === "valid" && !isCancelledOrRefunded && !isPendingEvent
+  const isCheckedIn = ticket.status === "checked_in" && !isCancelledOrRefunded
+  const resolvedUnitPriceCents =
+    order.unitPriceCents !== undefined
+      ? order.unitPriceCents
+      : order.quantity > 0
+        ? Math.round(order.totalCents / order.quantity)
+        : event.priceCents
 
   return (
     <div className="min-h-screen text-[#f5f7ff] flex flex-col justify-between bg-[#05051f]">
@@ -219,6 +235,16 @@ export function TicketClient({
                   ✓ CHECKED IN
                 </Badge>
               )}
+              {isCancelledOrRefunded && (
+                <Badge className="bg-red-500/20 text-red-400 border border-red-500/40 print:text-black font-mono">
+                  ✕ VOID / REFUNDED
+                </Badge>
+              )}
+              {isPendingEvent && !isCancelledOrRefunded && (
+                <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 print:text-black font-mono">
+                  ⏳ PENDING APPROVAL
+                </Badge>
+              )}
             </div>
 
             <p className="text-xs uppercase tracking-wider text-[#9a9fc4] print:text-gray-600 font-semibold mb-1">
@@ -303,18 +329,26 @@ export function TicketClient({
                     Ticket Number
                   </p>
                   <p className="text-sm font-mono font-bold text-[#ea6f2a] print:text-black">
-                    #{String(ticket.ticketNumber).padStart(3, "0")} / {event.totalInventory}
+                    #{String(ticket.ticketNumber).padStart(3, "0")}
+                    {ticket.ticketTier === "vip" ? " • VIP" : ` / ${event.totalInventory}`}
                   </p>
                   <p className="text-xs text-[#9a9fc4] print:text-gray-500">
-                    {event.priceCents > 0 ? `$${(event.priceCents / 100).toFixed(2)} Paid` : "Free Admission"}
+                    {resolvedUnitPriceCents > 0
+                      ? `$${(resolvedUnitPriceCents / 100).toFixed(2)} Paid`
+                      : "Free Admission"}
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Right 1 Col: Scannable QR Code */}
-            <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-white text-black border-2 border-[#20efe0]/40 print:border-2 print:border-black print:p-2">
-              {qrDataUrl ? (
+            <div className={`flex flex-col items-center justify-center p-4 rounded-xl bg-white text-black border-2 border-[#20efe0]/40 print:border-2 print:border-black print:p-2 ${isCancelledOrRefunded ? "opacity-35 grayscale" : ""}`}>
+              {isCancelledOrRefunded ? (
+                <div className="w-40 h-40 flex flex-col items-center justify-center font-mono text-xs text-red-700 border-2 border-dashed border-red-500 p-3 text-center font-bold">
+                  <AlertCircle className="w-7 h-7 mb-1.5 text-red-600" />
+                  TICKET CANCELLED / REFUNDED
+                </div>
+              ) : qrDataUrl ? (
                 <img
                   src={qrDataUrl}
                   alt="Scannable Ticket QR Code"
@@ -326,7 +360,7 @@ export function TicketClient({
                 </div>
               )}
               <p className="mt-2 text-[10px] font-mono tracking-wider uppercase text-black font-semibold text-center">
-                Scan at Door
+                {isCancelledOrRefunded ? "Not Valid For Entry" : isPendingEvent ? "Awaiting Event Approval" : "Scan at Door"}
               </p>
               <p className="text-[9px] font-mono text-gray-700 text-center truncate max-w-[150px]">
                 {ticket.qrToken.slice(0, 8)}...

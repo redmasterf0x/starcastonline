@@ -1,5 +1,6 @@
 import { Resend } from "resend"
 import QRCode from "qrcode"
+import { escapeHtml } from "@/lib/html-sanitize"
 
 export const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_build_placeholder")
 
@@ -227,10 +228,10 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload): 
         return `
           <div style="margin:16px 0;padding:18px;border:1px solid rgba(212,114,43,0.35);border-radius:10px;background:#081421;text-align:center;">
             <p style="margin:0 0 6px 0;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:${BRAND_ORANGE};font-weight:bold;">
-              Ticket #${t.ticketNumber} &bull; ${payload.buyerName}
+              Ticket #${t.ticketNumber} &bull; ${escapeHtml(payload.buyerName)}
             </p>
             <img src="cid:${cid}" alt="Ticket #${t.ticketNumber} QR Code" width="180" height="180" style="display:block;margin:12px auto;border-radius:8px;background:#ffffff;padding:6px;" />
-            <p style="margin:8px 0 12px 0;font-size:11px;font-family:monospace;color:#8ea0b5;">Token: ${t.qrToken.slice(0, 12)}...</p>
+            <p style="margin:8px 0 12px 0;font-size:11px;font-family:monospace;color:#8ea0b5;">Token: ${escapeHtml(t.qrToken.slice(0, 12))}...</p>
             ${button(ticketUrl, `Open Ticket #${t.ticketNumber} Pass`)}
           </div>
         `
@@ -245,23 +246,32 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload): 
   if (payload.vipTableBarService !== false) vipServices.push("Table Bar Service")
   if (payload.vipFoodService !== false) vipServices.push("Food Service")
 
+  const safeBuyer = escapeHtml(payload.buyerName)
+  const safeBand = escapeHtml(payload.bandName)
+  const safeEvent = escapeHtml(payload.eventTitle)
+  const safeVenue = escapeHtml(payload.venueName)
+  const safeAddr = payload.venueAddress ? escapeHtml(payload.venueAddress) : ""
+  const safePerks = payload.vipPerksNote ? escapeHtml(payload.vipPerksNote) : ""
+  const safeDoors = escapeHtml(payload.doorsOpenTime || "7:00 PM")
+  const safeStart = escapeHtml(payload.startTime || "8:00 PM")
+
   const body = `
-    <p style="margin:0 0 14px 0;">Hi <strong>${payload.buyerName}</strong>,</p>
-    <p style="margin:0 0 16px 0;">Your ${isVip ? "<strong>VIP</strong> " : ""}${payload.tickets.length === 1 ? "ticket is" : `${payload.tickets.length} tickets are`} confirmed for <strong>${payload.bandName} — ${payload.eventTitle}</strong>!</p>
+    <p style="margin:0 0 14px 0;">Hi <strong>${safeBuyer}</strong>,</p>
+    <p style="margin:0 0 16px 0;">Your ${isVip ? "<strong>VIP</strong> " : ""}${payload.tickets.length === 1 ? "ticket is" : `${payload.tickets.length} tickets are`} confirmed for <strong>${safeBand} — ${safeEvent}</strong>!</p>
     ${
       isVip
         ? `<div style="padding:14px 16px;border-radius:8px;background:#241a05;border:1px solid #ffd166;margin-bottom:16px;">
             <p style="margin:0 0 4px 0;color:#ffd166;font-weight:bold;font-size:13px;letter-spacing:1px;text-transform:uppercase;">★ VIP Table Pass Included</p>
-            <p style="margin:0;font-size:13px;color:${BRAND_CREAM};">Includes <strong>${vipServices.join(" &amp; ") || "VIP Hospitality"}</strong>${payload.vipPerksNote ? ` &mdash; ${payload.vipPerksNote}` : ""}.</p>
+            <p style="margin:0;font-size:13px;color:${BRAND_CREAM};">Includes <strong>${vipServices.join(" &amp; ") || "VIP Hospitality"}</strong>${safePerks ? ` &mdash; ${safePerks}` : ""}.</p>
           </div>`
         : ""
     }
     <div style="padding:14px 16px;border-radius:8px;background:#081421;border:1px solid rgba(255,255,255,0.08);margin-bottom:18px;">
-      <p style="margin:0 0 6px 0;color:${BRAND_CREAM};font-weight:bold;">${payload.eventTitle}</p>
+      <p style="margin:0 0 6px 0;color:${BRAND_CREAM};font-weight:bold;">${safeEvent}</p>
       <p style="margin:0 0 4px 0;font-size:13px;"><strong>Tier:</strong> ${isVip ? "VIP Pass (Table, Bar &amp; Food Service)" : "General Admission"}</p>
-      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Date:</strong> ${formattedDate}</p>
-      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Time:</strong> Doors ${payload.doorsOpenTime || "7:00 PM"} &bull; Show ${payload.startTime || "8:00 PM"}</p>
-      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Venue:</strong> ${payload.venueName}${payload.venueAddress ? ` (${payload.venueAddress})` : ""}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Date:</strong> ${escapeHtml(formattedDate)}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Time:</strong> Doors ${safeDoors} &bull; Show ${safeStart}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Venue:</strong> ${safeVenue}${safeAddr ? ` (${safeAddr})` : ""}</p>
       <p style="margin:0;font-size:13px;"><strong>Total Paid:</strong> ${priceDisplay}</p>
     </div>
     <p style="margin:0 0 8px 0;font-size:13px;color:${BRAND_CREAM};">Present your QR code at the door for instant check-in:</p>
@@ -329,9 +339,9 @@ export async function sendEventCancelledRefundEmail(payload: EventRefundEmailPay
   const refundDisplay = `$${(payload.refundAmountCents / 100).toFixed(2)}`
 
   const body = `
-    <p style="margin:0 0 14px 0;">Hi <strong>${payload.buyerName}</strong>,</p>
+    <p style="margin:0 0 14px 0;">Hi <strong>${escapeHtml(payload.buyerName)}</strong>,</p>
     <p style="margin:0 0 16px 0;">
-      <strong>${payload.organizerName} — ${payload.eventTitle}</strong> scheduled for ${formattedDate} at ${payload.venueName} has been cancelled and removed.
+      <strong>${escapeHtml(payload.organizerName)} — ${escapeHtml(payload.eventTitle)}</strong> scheduled for ${escapeHtml(formattedDate)} at ${escapeHtml(payload.venueName)} has been cancelled and removed.
     </p>
     ${
       isPaid
@@ -428,10 +438,10 @@ export async function sendMassNewTicketEmails(payload: MassNewTicketEmailPayload
   const body = `
     <p style="margin:0 0 14px 0;">New live event tickets just dropped on <strong>StarCast Online</strong>!</p>
     <div style="padding:16px 18px;border-radius:10px;background:#081421;border:1px solid rgba(212,114,43,0.35);margin-bottom:18px;">
-      <p style="margin:0 0 4px 0;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:${BRAND_ORANGE};font-weight:bold;">${payload.organizerName}</p>
-      <p style="margin:0 0 10px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${payload.eventTitle}</p>
-      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Date:</strong> ${formattedDate} at ${payload.startTime || "8:00 PM"}</p>
-      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Venue:</strong> ${payload.venueName}${payload.venueAddress ? ` (${payload.venueAddress})` : ""}</p>
+      <p style="margin:0 0 4px 0;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:${BRAND_ORANGE};font-weight:bold;">${escapeHtml(payload.organizerName)}</p>
+      <p style="margin:0 0 10px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${escapeHtml(payload.eventTitle)}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Date:</strong> ${escapeHtml(formattedDate)} at ${escapeHtml(payload.startTime || "8:00 PM")}</p>
+      <p style="margin:0 0 4px 0;font-size:13px;"><strong>Venue:</strong> ${escapeHtml(payload.venueName)}${payload.venueAddress ? ` (${escapeHtml(payload.venueAddress)})` : ""}</p>
       <p style="margin:0;font-size:13px;"><strong>Tickets:</strong> ${priceDisplay}${payload.vipEnabled ? " &bull; ★ VIP Table Passes Available" : ""}</p>
     </div>
     ${button(payload.eventUrl, "Get Tickets Now")}
@@ -481,10 +491,10 @@ export async function sendMassNewArticleEmails(payload: MassNewArticleEmailPaylo
   const teaser = (payload.subtitle || payload.excerpt || "").trim().slice(0, 220)
 
   const body = `
-    <p style="margin:0 0 14px 0;">A brand-new article by <strong>${payload.authorName}</strong> is now live on <strong>StarCast Online</strong>!</p>
+    <p style="margin:0 0 14px 0;">A brand-new article by <strong>${escapeHtml(payload.authorName)}</strong> is now live on <strong>StarCast Online</strong>!</p>
     <div style="padding:16px 18px;border-radius:10px;background:#081421;border:1px solid rgba(212,114,43,0.35);margin-bottom:18px;">
-      <p style="margin:0 0 8px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${payload.articleTitle}</p>
-      ${teaser ? `<p style="margin:0;font-size:14px;color:#BFA98E;line-height:1.5;">${teaser}</p>` : ""}
+      <p style="margin:0 0 8px 0;font-size:19px;color:${BRAND_CREAM};font-weight:bold;">${escapeHtml(payload.articleTitle)}</p>
+      ${teaser ? `<p style="margin:0;font-size:14px;color:#BFA98E;line-height:1.5;">${escapeHtml(teaser)}</p>` : ""}
     </div>
     ${button(payload.articleUrl, "Read Full Article")}
     <p style="margin:0;font-size:12px;color:#5c6b7a;">You&apos;re receiving this because you&apos;re a registered StarCast Online member.</p>

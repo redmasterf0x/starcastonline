@@ -25,8 +25,8 @@ export async function generateMetadata({
     .where(eq(bandEvents.id, id))
     .limit(1)
 
-  if (!row) {
-    return { title: "Event Not Found" }
+  if (!row || row.event.status === "pending_approval" || row.event.status === "rejected") {
+    return { title: "Event | StarCast Tickets" }
   }
 
   const hostName = row.bandName || row.event.organizerName || "StarCast Event"
@@ -71,13 +71,31 @@ export default async function PublicEventPage({
       ((row.event.ownerUserId && row.event.ownerUserId === viewer.userId) ||
         (row.band?.ownerUserId && row.band.ownerUserId === viewer.userId))
   )
+  const isAdmin = Boolean(viewer?.isAdmin)
+
+  // Unapproved or rejected events are only visible to their creator or StarCast Admins
+  if (
+    (row.event.status === "pending_approval" || row.event.status === "rejected") &&
+    !isCreator &&
+    !isAdmin
+  ) {
+    notFound()
+  }
+
   const isAssignedScanner = viewer ? await isAssignedEventScanner(row.event.id, viewer.userId) : false
-  const canScan = Boolean(isCreator || viewer?.isStaff || isAssignedScanner)
-  const canEdit = Boolean(isCreator || viewer?.isAdmin)
+  const canScan = Boolean(isCreator || isAdmin || isAssignedScanner)
+  const canEdit = Boolean(isCreator || isAdmin)
+
+  const {
+    stripeTransferId: _st,
+    platformTransferId: _pt,
+    ownerUserId: _ou,
+    ...safeEvent
+  } = row.event
 
   return (
     <EventBuyClient
-      event={row.event}
+      event={safeEvent as any}
       band={{
         id: row.band?.id || "",
         name: row.band?.name || row.event.organizerName || "StarCast Event",
@@ -86,7 +104,7 @@ export default async function PublicEventPage({
       }}
       canScan={canScan}
       canEdit={canEdit}
-      isAdmin={Boolean(viewer?.isAdmin)}
+      isAdmin={isAdmin}
     />
   )
 }

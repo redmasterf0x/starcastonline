@@ -26,6 +26,7 @@ import {
   type ShopifyProduct,
   type ShopifyProductVariant,
   buildShopifyPermalink,
+  matchShopifyVariant,
 } from "@/lib/shopify"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,7 +56,7 @@ type Category = (typeof CATEGORIES)[number]
 function MerchCatalog({
   initialProducts,
   shopTitle = "StarCast Supply Company",
-  storeUrl = "https://wzcs0f-rt.myshopify.com",
+  storeUrl = "https://starcastsupply.myshopify.com",
 }: MerchClientProps) {
   const { addItem, openCart, totalQuantity } = useShopifyCart()
   const [searchQuery, setSearchQuery] = useState("")
@@ -113,62 +114,48 @@ function MerchCatalog({
   const openProductModal = (product: ShopifyProduct) => {
     setSelectedProduct(product)
     setActiveImageIndex(0)
-    setSelectedSize(product.sizes[0] || null)
-    setSelectedColor(product.colors[0] || null)
+    const firstAvailable = product.variants?.find((v) => v.availableForSale) || product.variants?.[0]
+    const initSize =
+      firstAvailable?.selectedOptions?.find((o) => o.name.toLowerCase().includes("size"))?.value ||
+      product.sizes[0] ||
+      null
+    const initColor =
+      firstAvailable?.selectedOptions?.find(
+        (o) => o.name.toLowerCase().includes("color") || o.name.toLowerCase().includes("colour")
+      )?.value ||
+      product.colors[0] ||
+      null
+    setSelectedSize(initSize)
+    setSelectedColor(initColor)
     setModalQuantity(1)
   }
 
-  // Find exact active variant in modal
+  // Find exact active variant in modal (never substring-matching "S" into "XS")
   const activeVariant: ShopifyProductVariant | null = useMemo(() => {
-    if (!selectedProduct || !selectedProduct.variants || selectedProduct.variants.length === 0) {
-      return null
-    }
-
-    if (selectedProduct.variants.length === 1) {
-      return selectedProduct.variants[0]
-    }
-
-    const match = selectedProduct.variants.find((v) => {
-      let matchSize = true
-      let matchColor = true
-      if (selectedSize) {
-        matchSize =
-          v.selectedOptions?.some(
-            (o) => o.name.toLowerCase().includes("size") && o.value === selectedSize
-          ) || v.title.includes(selectedSize)
-      }
-      if (selectedColor) {
-        matchColor =
-          v.selectedOptions?.some(
-            (o) =>
-              (o.name.toLowerCase().includes("color") || o.name.toLowerCase().includes("colour")) &&
-              o.value === selectedColor
-          ) || v.title.includes(selectedColor)
-      }
-      return matchSize && matchColor
-    })
-
-    return match || selectedProduct.variants[0]
+    if (!selectedProduct) return null
+    return matchShopifyVariant(selectedProduct.variants, selectedSize, selectedColor) || null
   }, [selectedProduct, selectedSize, selectedColor])
+
+  const isModalVariantAvailable = activeVariant
+    ? activeVariant.availableForSale
+    : Boolean(selectedProduct?.availableForSale)
 
   // Direct checkout link for active modal variant
   const activeVariantCheckoutUrl = useMemo(() => {
     if (!selectedProduct) return storeUrl
-    if (activeVariant?.id) {
+    if (activeVariant?.id && !activeVariant.id.startsWith("v-")) {
       return buildShopifyPermalink([{ merchandiseId: activeVariant.id, quantity: modalQuantity }])
     }
     return selectedProduct.checkoutUrl
   }, [selectedProduct, activeVariant, modalQuantity, storeUrl])
 
   const handleModalAddToCart = () => {
-    if (!selectedProduct) return
-    const targetVariant = activeVariant || selectedProduct.variants[0] || {
-      id: selectedProduct.id,
-      title: "Default",
-      availableForSale: true,
-      price: selectedProduct.rawPrice,
-      selectedOptions: [],
-    }
+    if (!selectedProduct || !isModalVariantAvailable) return
+    const targetVariant =
+      activeVariant ||
+      selectedProduct.variants.find((v) => v.availableForSale) ||
+      selectedProduct.variants[0]
+    if (!targetVariant || !targetVariant.availableForSale) return
 
     addItem(
       {
@@ -190,13 +177,10 @@ function MerchCatalog({
 
   const handleQuickAdd = (product: ShopifyProduct, e: React.MouseEvent) => {
     e.stopPropagation()
-    const targetVariant = product.variants[0] || {
-      id: product.id,
-      title: "Default",
-      availableForSale: true,
-      price: product.rawPrice,
-      selectedOptions: [],
-    }
+    if (!product.availableForSale) return
+    const targetVariant =
+      product.variants.find((v) => v.availableForSale) || product.variants[0]
+    if (!targetVariant || !targetVariant.availableForSale) return
 
     addItem(
       {
@@ -388,7 +372,7 @@ function MerchCatalog({
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                 />
 
-                {/* Category Badge */}
+                {/* Category & Availability Badge */}
                 <div className="absolute top-3 left-3 flex flex-col gap-1.5">
                   <Badge
                     variant="outline"
@@ -396,6 +380,14 @@ function MerchCatalog({
                   >
                     {product.category}
                   </Badge>
+                  {!product.availableForSale && (
+                    <Badge
+                      variant="outline"
+                      className="border-red-500/50 bg-red-950/90 text-[10px] font-mono font-bold uppercase tracking-wider text-red-300"
+                    >
+                      Sold Out
+                    </Badge>
+                  )}
                 </div>
 
                 {/* Quick View Overlay Hover */}
@@ -436,11 +428,12 @@ function MerchCatalog({
                 <div className="mt-4 pt-3 border-t border-[#20205a]/60 flex items-center gap-2">
                   <Button
                     onClick={(e) => handleQuickAdd(product, e)}
+                    disabled={!product.availableForSale}
                     size="sm"
-                    className="flex-1 bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] text-black hover:opacity-90 text-xs font-black h-9 rounded-xl shadow-md gap-1.5"
+                    className="flex-1 bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] text-black hover:opacity-90 text-xs font-black h-9 rounded-xl shadow-md gap-1.5 disabled:opacity-50"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Add to Cart</span>
+                    <span>{product.availableForSale ? "Add to Cart" : "Sold Out"}</span>
                   </Button>
 
                   <Button
@@ -659,23 +652,34 @@ function MerchCatalog({
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <Button
                       onClick={handleModalAddToCart}
-                      className="flex-1 h-12 rounded-xl bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] text-black font-extrabold text-xs sm:text-sm shadow-lg shadow-[#ffd166]/20 hover:opacity-95 transition-all gap-2"
+                      disabled={!isModalVariantAvailable}
+                      className="flex-1 h-12 rounded-xl bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] text-black font-extrabold text-xs sm:text-sm shadow-lg shadow-[#ffd166]/20 hover:opacity-95 transition-all gap-2 disabled:opacity-50"
                     >
                       <ShoppingBag className="w-4 h-4" />
-                      <span>Add to Supply Cart</span>
+                      <span>{isModalVariantAvailable ? "Add to Supply Cart" : "Option Sold Out"}</span>
                     </Button>
 
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="flex-1 h-12 rounded-xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-extrabold text-xs sm:text-sm transition-all gap-2"
-                    >
-                      <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
-                        <Lock className="w-4 h-4 text-[#ea6f2a]" />
-                        <span>Instant Checkout</span>
-                        <ExternalLink className="w-3.5 h-3.5 opacity-70 ml-1" />
-                      </a>
-                    </Button>
+                    {isModalVariantAvailable ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="flex-1 h-12 rounded-xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-extrabold text-xs sm:text-sm transition-all gap-2"
+                      >
+                        <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
+                          <Lock className="w-4 h-4 text-[#ea6f2a]" />
+                          <span>Instant Checkout</span>
+                          <ExternalLink className="w-3.5 h-3.5 opacity-70 ml-1" />
+                        </a>
+                      </Button>
+                    ) : (
+                      <Button
+                        disabled
+                        variant="outline"
+                        className="flex-1 h-12 rounded-xl border-[#20205a] bg-[#05052d]/50 text-[#7f84ad] font-extrabold text-xs sm:text-sm opacity-50"
+                      >
+                        <span>Unavailable</span>
+                      </Button>
+                    )}
                   </div>
 
                   <div className="pt-1 text-center">

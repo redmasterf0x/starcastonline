@@ -3,10 +3,17 @@ import { saveInboundEmail } from "@/lib/firebase/firestore-service"
 import { db } from "@/lib/db"
 import { inboxMessages } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
+import { requireAdminRoute } from "@/lib/require-admin-route"
+import { sanitizeInboundEmailHtml } from "@/lib/html-sanitize"
 
 export const dynamic = "force-dynamic"
 
 export async function POST() {
+  const guard = await requireAdminRoute()
+  if (!guard.ok) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: guard.status })
+  }
+
   try {
     const resendApiKey = process.env.RESEND_API_KEY
     if (!resendApiKey) {
@@ -57,7 +64,7 @@ export async function POST() {
               recipient
             subject = detail.subject || subject
             textBody = detail.text || (detail.html ? detail.html.replace(/<[^>]*>?/gm, "").trim() : "")
-            htmlBody = detail.html || ""
+            htmlBody = sanitizeInboundEmailHtml(detail.html || "")
           }
 
           // 1. Sync to Postgres inbox_messages

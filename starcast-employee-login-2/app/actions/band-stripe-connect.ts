@@ -18,13 +18,13 @@ export type BandStripeStatus = {
   stripeAccountId: string | null
 }
 
-/** Check if the caller is the owner of the band or staff/admin */
+/** Check if the caller is the owner of the band or an admin (staff cannot access another band's Stripe payouts) */
 async function requireBandOwner(bandId: string) {
   const viewer = await requireViewer()
   const rows = await db.select().from(bands).where(eq(bands.id, bandId)).limit(1)
   const band = rows[0]
   if (!band) throw new Error("Band not found")
-  if (band.ownerUserId !== viewer.userId && !viewer.isStaff) {
+  if (band.ownerUserId !== viewer.userId && !viewer.isAdmin) {
     throw new Error("Unauthorized to manage Stripe for this band")
   }
   return { viewer, band }

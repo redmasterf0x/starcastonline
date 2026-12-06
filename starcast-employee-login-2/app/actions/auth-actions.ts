@@ -2,10 +2,11 @@
 
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { user as userTable, verification } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { user as userTable, verification, profiles as profilesTable } from "@/lib/db/schema"
+import { and, desc, eq, gt } from "drizzle-orm"
 import { headers } from "next/headers"
 import { sendVerificationEmail } from "@/lib/email"
+import { createAndSetBetterAuthSession } from "@/lib/auth-session-cookie"
 import crypto from "crypto"
 
 export type ResendVerificationResult = {
@@ -13,9 +14,6 @@ export type ResendVerificationResult = {
   message: string
 }
 
-/**
- * Resend verification email to any user safely and reliably.
- */
 export async function resendVerificationEmailAction(email: string): Promise<ResendVerificationResult> {
   const cleanEmail = email.trim().toLowerCase()
   if (!cleanEmail) {
@@ -23,7 +21,6 @@ export async function resendVerificationEmailAction(email: string): Promise<Rese
   }
 
   try {
-    // 1. Check if user exists in database
     const users = await db
       .select({ id: userTable.id, email: userTable.email, emailVerified: userTable.emailVerified })
       .from(userTable)
@@ -39,15 +36,13 @@ export async function resendVerificationEmailAction(email: string): Promise<Rese
 
     const foundUser = users[0]
 
-    // 2. If already verified, let them know immediately
     if (foundUser.emailVerified) {
       return {
         success: true,
-        message: "Your email is already verified! You can sign in with your password or with Google.",
+        message: "Your email is already verified! You can sign in with Google or Phone.",
       }
     }
 
-    // 3. Try Better-Auth native sendVerificationEmail API
     try {
       await auth.api.sendVerificationEmail({
         body: {
@@ -64,9 +59,8 @@ export async function resendVerificationEmailAction(email: string): Promise<Rese
       console.warn("[AUTH ACTION] Better Auth API error, generating direct token fallback:", authApiError)
     }
 
-    // 4. Fallback: Generate verification token directly in DB and dispatch email via Resend
     const token = crypto.randomBytes(32).toString("hex")
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
 
     await db.insert(verification).values({
       id: crypto.randomUUID(),
@@ -92,43 +86,69 @@ export async function resendVerificationEmailAction(email: string): Promise<Rese
     console.error("[AUTH ACTION] Unexpected error in resendVerificationEmailAction:", err)
     return {
       success: false,
-      message: err?.message || "Failed to send verification email. Please try again or use Google sign in.",
+      message: "Failed to send verification email. Please try again or use Google sign in.",
     }
   }
 }
 
 /**
- * Send SMS OTP code for phone login / signup.
+ * Send SMS OTP code for phone login / signup (rate-limited to prevent SMS bombing).
  */
 export async function sendSmsOtpAction(phoneNumber: string): Promise<{ success: boolean; message: string }> {
   const clean = phoneNumber.replace(/[^\d+]/g, "")
-  if (clean.replace(/\D/g, "").length < 10) {
+  if (clean.replace(/\D/g, "").length < 10 || clean.replace(/\D/g, "").length > 15) {
     return { success: false, message: "Please enter a valid phone number including country code (e.g. +1...)." }
   }
 
   try {
-    const { sendSms, sendTwilioVerification, isVerifyConfigured, isSmsConfigured } = await import("@/lib/sms")
-    if (!isSmsConfigured()) {
-      return { success: false, message: "SMS service is currently unavailable. Please use Google or Email to sign in." }
+    // Rate limit: max 1 send per 60s and max 4 sends per 15m per phone number
+    const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000)
+    const recentCodes = await db
+      .select({ createdAt: verification.createdAt })
+      .from(verification)
+      .where(and(eq(verification.identifier, `phone:${clean}`), gt(verification.createdAt, fifteenMinAgo)))
+      .orderBy(desc(verification.createdAt))
+      .limit(5)
+
+    if (recentCodes.length >= 4) {
+      return {
+        success: false,
+        message: "Too many verification codes requested. Please wait 15 minutes or use Google sign-in.",
+      }
+    }
+    if (recentCodes[0]?.createdAt && Date.now() - recentCodes[0].createdAt.getTime() < 60 * 1000) {
+      return {
+        success: false,
+        message: "Please wait 60 seconds before requesting another SMS code.",
+      }
     }
 
-    // Try Twilio Verify V2 API first if service SID is configured
+    const { sendSms, sendTwilioVerification, isVerifyConfigured, isSmsConfigured } = await import("@/lib/sms")
+    if (!isSmsConfigured()) {
+      return { success: false, message: "SMS service is currently unavailable. Please use Google to sign in." }
+    }
+
     if (isVerifyConfigured()) {
       const vRes = await sendTwilioVerification(clean)
       if (vRes.ok) {
+        await db.insert(verification).values({
+          id: crypto.randomUUID(),
+          identifier: `phone:${clean}`,
+          value: "twilio-verify",
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        })
         return { success: true, message: `Verification code sent to ${clean}!` }
       }
       console.warn("[AUTH ACTION] Twilio Verify failed, falling back to direct SMS:", vRes.error)
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000))
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000) // 5 minutes
+    const code = String(crypto.randomInt(100000, 1000000))
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
 
-    // Store OTP in verification table
     await db.insert(verification).values({
       id: crypto.randomUUID(),
       identifier: `phone:${clean}`,
-      value: code,
+      value: `${code}:0`, // code:failedAttempts
       expiresAt,
     })
 
@@ -140,14 +160,17 @@ export async function sendSmsOtpAction(phoneNumber: string): Promise<{ success: 
     return { success: true, message: `Verification code sent to ${clean}!` }
   } catch (err: any) {
     console.error("[AUTH ACTION] Error in sendSmsOtpAction:", err)
-    return { success: false, message: err?.message || "Failed to send SMS code." }
+    return { success: false, message: "Failed to send SMS code." }
   }
 }
 
 /**
- * Verify SMS OTP code and create/log in the user.
+ * Verify SMS OTP code and create/log in the user with a signed Better Auth session cookie.
  */
-export async function verifySmsOtpAction(phoneNumber: string, code: string): Promise<{ success: boolean; message: string; redirectUrl?: string }> {
+export async function verifySmsOtpAction(
+  phoneNumber: string,
+  code: string
+): Promise<{ success: boolean; message: string; redirectUrl?: string }> {
   const clean = phoneNumber.replace(/[^\d+]/g, "")
   const entered = code.trim().replace(/\D/g, "")
 
@@ -159,7 +182,6 @@ export async function verifySmsOtpAction(phoneNumber: string, code: string): Pro
     const { checkTwilioVerification, isVerifyConfigured } = await import("@/lib/sms")
     let codeApproved = false
 
-    // Check Twilio Verify V2 API first
     if (isVerifyConfigured()) {
       const vCheck = await checkTwilioVerification(clean, entered)
       if (vCheck.ok && vCheck.approved) {
@@ -167,20 +189,37 @@ export async function verifySmsOtpAction(phoneNumber: string, code: string): Pro
       }
     }
 
-    // Fallback to database verification record if Twilio Verify wasn't used or pending
     if (!codeApproved) {
-      const { desc, and } = await import("drizzle-orm")
       const records = await db
         .select()
         .from(verification)
-        .where(and(eq(verification.identifier, `phone:${clean}`)))
+        .where(eq(verification.identifier, `phone:${clean}`))
         .orderBy(desc(verification.createdAt))
         .limit(1)
 
       const record = records[0]
-      if (record && record.expiresAt.getTime() >= Date.now() && record.value === entered) {
-        codeApproved = true
-        await db.delete(verification).where(eq(verification.id, record.id))
+      if (record && record.expiresAt.getTime() >= Date.now() && record.value !== "twilio-verify") {
+        const [storedCode, attemptsStr] = record.value.split(":")
+        const attempts = Number(attemptsStr || "0")
+        if (attempts >= 5) {
+          await db.delete(verification).where(eq(verification.id, record.id))
+          return {
+            success: false,
+            message: "Too many incorrect attempts. Please request a new code.",
+          }
+        }
+        const match =
+          storedCode.length === entered.length &&
+          crypto.timingSafeEqual(Buffer.from(storedCode), Buffer.from(entered))
+        if (match) {
+          codeApproved = true
+          await db.delete(verification).where(eq(verification.id, record.id))
+        } else {
+          await db
+            .update(verification)
+            .set({ value: `${storedCode}:${attempts + 1}` })
+            .where(eq(verification.id, record.id))
+        }
       }
     }
 
@@ -188,8 +227,6 @@ export async function verifySmsOtpAction(phoneNumber: string, code: string): Pro
       return { success: false, message: "Invalid or expired verification code. Please try again." }
     }
 
-    // Check if user already exists with this phone number or temporary email
-    const { profiles: profilesTable, session: sessionTable } = await import("@/lib/db/schema")
     const existingUsers = await db
       .select()
       .from(userTable)
@@ -201,20 +238,18 @@ export async function verifySmsOtpAction(phoneNumber: string, code: string): Pro
     if (existingUsers.length > 0) {
       userId = existingUsers[0].id
       await db.update(userTable).set({ phoneNumberVerified: true }).where(eq(userTable.id, userId))
+      await db.update(profilesTable).set({ phoneVerified: true }).where(eq(profilesTable.userId, userId))
     } else {
-      // Check if profile exists with phone
       const existingProfiles = await db
         .select()
         .from(profilesTable)
-        .where(eq(profilesTable.phone, clean))
+        .where(and(eq(profilesTable.phone, clean), eq(profilesTable.phoneVerified, true)))
         .limit(1)
 
       if (existingProfiles.length > 0) {
         userId = existingProfiles[0].userId
         await db.update(userTable).set({ phoneNumber: clean, phoneNumberVerified: true }).where(eq(userTable.id, userId))
-        await db.update(profilesTable).set({ phoneVerified: true }).where(eq(profilesTable.id, existingProfiles[0].id))
       } else {
-        // Create fresh user & profile for this phone number
         userId = crypto.randomUUID().replace(/-/g, "")
         const tempEmail = `${clean.replace(/\D/g, "")}@phone.starcast.online`
         const tempName = `Member ${clean.slice(-4)}`
@@ -242,37 +277,21 @@ export async function verifySmsOtpAction(phoneNumber: string, code: string): Pro
       }
     }
 
-    // Create session token and set session cookie
-    const token = crypto.randomBytes(32).toString("hex")
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
+    await createAndSetBetterAuthSession(userId)
 
-    await db.insert(sessionTable).values({
-      id: crypto.randomUUID().replace(/-/g, ""),
-      userId,
-      token,
-      expiresAt,
-    })
-
-    const { cookies } = await import("next/headers")
-    const cookieStore = await cookies()
-    const isProd = process.env.NODE_ENV === "production"
-
-    cookieStore.set("better-auth.session_token", token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      expires: expiresAt,
-    })
+    const [prof] = await db
+      .select({ onboardingCompleted: profilesTable.onboardingCompleted })
+      .from(profilesTable)
+      .where(eq(profilesTable.userId, userId))
+      .limit(1)
 
     return {
       success: true,
       message: "Phone verified successfully! Signing in...",
-      redirectUrl: "/onboarding",
+      redirectUrl: prof?.onboardingCompleted ? "/dashboard" : "/onboarding",
     }
   } catch (err: any) {
     console.error("[AUTH ACTION] Error in verifySmsOtpAction:", err)
-    return { success: false, message: err?.message || "Failed to verify phone code." }
+    return { success: false, message: "Failed to verify phone code." }
   }
 }
-

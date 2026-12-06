@@ -51,17 +51,33 @@ async function resolveImageDataUrl(imageUrl: string | null): Promise<string | nu
     }
   }
 
-  // 3. If it's an absolute HTTP/HTTPS URL
-  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+  // 3. If it's an absolute HTTPS URL (block loopback/private IPs and cap size at 5MB)
+  if (imageUrl.startsWith("https://")) {
     try {
+      const parsed = new URL(imageUrl)
+      const h = parsed.hostname.toLowerCase()
+      if (
+        h === "localhost" ||
+        h === "127.0.0.1" ||
+        h.startsWith("10.") ||
+        h.startsWith("192.168.") ||
+        h.startsWith("169.254.") ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+      ) {
+        return null
+      }
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 3000)
-      const res = await fetch(imageUrl, { signal: controller.signal })
+      const res = await fetch(parsed.toString(), { signal: controller.signal, redirect: "error" })
       clearTimeout(timeout)
 
       if (res.ok) {
         const contentType = res.headers.get("content-type") || "image/jpeg"
+        if (!contentType.startsWith("image/")) return null
+        const len = Number(res.headers.get("content-length") || "0")
+        if (len > 5 * 1024 * 1024) return null
         const buffer = await res.arrayBuffer()
+        if (buffer.byteLength > 5 * 1024 * 1024) return null
         const base64 = Buffer.from(buffer).toString("base64")
         return `data:${contentType};base64,${base64}`
       }

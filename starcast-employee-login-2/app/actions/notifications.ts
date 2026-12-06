@@ -52,7 +52,7 @@ export type NotificationItem = {
   }
 }
 
-/** Internal helper to record a notification if actor != recipient */
+/** Internal helper to record a notification if actor != recipient (enforces caller owns actorProfileId or is admin) */
 export async function createNotification(data: {
   recipientProfileId: string
   actorProfileId: string
@@ -64,6 +64,11 @@ export async function createNotification(data: {
   snippet?: string | null
 }) {
   try {
+    const viewer = await getViewerProfile()
+    if (!viewer) return null
+    const isAdmin = Boolean(viewer.isAdmin || viewer.role === "admin")
+    if (viewer.id !== data.actorProfileId && !isAdmin) return null
+
     // Never notify someone about their own actions
     if (data.recipientProfileId === data.actorProfileId) return null
 
@@ -227,6 +232,11 @@ const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
  */
 export async function broadcastNewTicketNotification(eventId: string) {
   try {
+    const viewer = await getViewerProfile()
+    if (!viewer || (!viewer.isAdmin && viewer.role !== "admin")) {
+      return { success: false, skipped: true }
+    }
+
     const existing = await db
       .select({ id: notifications.id })
       .from(notifications)
@@ -325,6 +335,11 @@ export async function broadcastNewTicketNotification(eventId: string) {
  */
 export async function broadcastNewArticleNotification(articleId: string) {
   try {
+    const viewer = await getViewerProfile()
+    if (!viewer || (!viewer.isAdmin && viewer.role !== "admin")) {
+      return { success: false, skipped: true }
+    }
+
     const existing = await db
       .select({ id: notifications.id })
       .from(notifications)

@@ -120,7 +120,7 @@ export default async function ProductPage({ params }: Props) {
       {/* Schema.org Product structured data for Google Merchant Center & Shopping crawlers */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }}
       />
       <div className="public-shell min-h-screen text-[#f5f7ff] bg-[#05051f]">
         <div className="relative z-10">

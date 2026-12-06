@@ -653,6 +653,9 @@ export async function createCommunityPost(input: {
     }
   }
 
+  const safeCategory =
+    input.category && input.category !== "the-deck" ? input.category : "general"
+
   const [newPost] = await db
     .insert(communityPosts)
     .values({
@@ -660,7 +663,7 @@ export async function createCommunityPost(input: {
       authorId: viewer.id,
       title: cleanTitle || (safeImages.length > 0 ? "Photo Update" : "Community Post"),
       content: cleanContent,
-      category: input.category || "general",
+      category: safeCategory,
       images: safeImages,
       pollData,
     })
@@ -1044,6 +1047,24 @@ export async function listFriendsOf(profileId: string) {
 
 export async function sendFriendRequest(addresseeProfileId: string) {
   const viewer = await requireSocialViewer()
+  if (!addresseeProfileId || addresseeProfileId === viewer.id) {
+    return
+  }
+
+  const existing = await db
+    .select({ id: friendships.id })
+    .from(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, viewer.id), eq(friendships.addresseeId, addresseeProfileId)),
+        and(eq(friendships.requesterId, addresseeProfileId), eq(friendships.addresseeId, viewer.id))
+      )
+    )
+    .limit(1)
+  if (existing.length > 0) {
+    return
+  }
+
   const [inserted] = await db
     .insert(friendships)
     .values({ requesterId: viewer.id, addresseeId: addresseeProfileId })

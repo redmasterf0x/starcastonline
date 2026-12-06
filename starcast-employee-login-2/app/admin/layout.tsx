@@ -21,12 +21,12 @@ export default async function AdminLayout({
     }
 
     const rows = await db
-      .select({ isAdmin: profiles.isAdmin })
+      .select({ isAdmin: profiles.isAdmin, role: profiles.role })
       .from(profiles)
       .where(eq(profiles.userId, session.user.id))
       .limit(1)
 
-    if (!rows[0]?.isAdmin) {
+    if (!rows[0]?.isAdmin && rows[0]?.role !== "admin") {
       redirect("/")
     }
   } catch (err: any) {

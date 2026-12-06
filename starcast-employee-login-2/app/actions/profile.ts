@@ -57,15 +57,39 @@ export async function updateMyProfile(fields: {
   profilePic?: string
 }) {
   const userId = await getUserId()
+  const [current] = await db
+    .select({ phone: profiles.phone })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1)
+
+  let safeWebsite: string | null | undefined = undefined
+  if (fields.website !== undefined) {
+    const trimmed = fields.website.trim()
+    if (!trimmed) {
+      safeWebsite = ""
+    } else if (/^https?:\/\//i.test(trimmed)) {
+      safeWebsite = trimmed
+    } else if (!trimmed.includes(":") && trimmed.includes(".")) {
+      safeWebsite = `https://${trimmed}`
+    } else {
+      throw new Error("Website URL must start with https:// or http://")
+    }
+  }
+
+  const phoneChanged =
+    fields.phone !== undefined && fields.phone.trim() !== (current?.phone || "").trim()
+
   await db
     .update(profiles)
     .set({
-      ...(fields.firstName !== undefined && { firstName: fields.firstName }),
-      ...(fields.lastName !== undefined && { lastName: fields.lastName }),
-      ...(fields.phone !== undefined && { phone: fields.phone }),
+      ...(fields.firstName !== undefined && { firstName: fields.firstName.trim() }),
+      ...(fields.lastName !== undefined && { lastName: fields.lastName.trim() }),
+      ...(fields.phone !== undefined && { phone: fields.phone.trim() }),
+      ...(phoneChanged && { phoneVerified: false }),
       ...(fields.bio !== undefined && { bio: fields.bio }),
-      ...(fields.location !== undefined && { location: fields.location }),
-      ...(fields.website !== undefined && { website: fields.website }),
+      ...(fields.location !== undefined && { location: fields.location.trim() }),
+      ...(safeWebsite !== undefined && { website: safeWebsite }),
       ...(fields.profilePic !== undefined && { profilePic: fields.profilePic }),
     })
     .where(eq(profiles.userId, userId))
