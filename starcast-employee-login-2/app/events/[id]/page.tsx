@@ -29,13 +29,68 @@ export async function generateMetadata({
     return { title: "Event | StarCast Tickets" }
   }
 
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "https://starcast.online"
+  ).replace(/\/$/, "")
+
   const hostName = row.bandName || row.event.organizerName || "StarCast Event"
+  const eventTitle = row.event.title
+  const ogTitle = `Get tickets to ${eventTitle} now!`
+
+  const formattedDate = new Date(row.event.eventDate).toLocaleDateString("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+  const priceText =
+    row.event.priceCents > 0 ? `$${(row.event.priceCents / 100).toFixed(2)}` : "Free Entry"
+  const summaryParts = [
+    `${formattedDate}${row.event.startTime ? ` at ${row.event.startTime}` : ""}`,
+    row.event.venueName,
+    priceText,
+  ].filter(Boolean)
+
+  const description = row.event.description?.trim()
+    ? `${summaryParts.join(" • ")} — ${row.event.description.trim().slice(0, 140)}`
+    : `${summaryParts.join(" • ")} — Grab your official QR tickets for ${eventTitle} (${hostName}) on StarCast Online!`
+
+  const versionStamp = row.event.updatedAt
+    ? new Date(row.event.updatedAt).getTime()
+    : Date.now()
+  const canonicalUrl = `${baseUrl}/events/${id}`
+  const ogImageUrl = `${baseUrl}/api/og-event/${id}?v=${versionStamp}`
 
   return {
-    title: `${row.event.title} — ${hostName} | Tickets`,
-    description:
-      row.event.description ||
-      `Get official QR tickets for ${hostName} — ${row.event.title} at ${row.event.venueName}.`,
+    title: `${ogTitle} | ${hostName} — StarCast Tickets`,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      type: "website",
+      url: canonicalUrl,
+      siteName: "StarCast Online",
+      title: ogTitle,
+      description,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: ogTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: ogTitle,
+      description,
+      images: [ogImageUrl],
+    },
   }
 }
 
