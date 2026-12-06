@@ -198,6 +198,25 @@ function MerchCatalog({
     )
   }
 
+  const handleQuickBuyNow = (product: ShopifyProduct, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!product.availableForSale) return
+    const hasMultipleOptions =
+      product.sizes.length > 1 || product.colors.length > 1 || product.variantsCount > 1
+    if (hasMultipleOptions) {
+      openProductModal(product)
+      return
+    }
+    const targetVariant =
+      product.variants.find((v) => v.availableForSale) || product.variants[0]
+    if (!targetVariant || !targetVariant.availableForSale) return
+    const directUrl =
+      targetVariant.id && !targetVariant.id.startsWith("v-")
+        ? buildShopifyPermalink([{ merchandiseId: targetVariant.id, quantity: 1 }])
+        : product.checkoutUrl
+    window.location.href = directUrl
+  }
+
   return (
     <div className="space-y-10 pb-20">
       {/* ── HERO BANNER ── */}
@@ -211,7 +230,7 @@ function MerchCatalog({
           {/* Dispatch Badge */}
           <div className="inline-flex items-center gap-2 rounded-full border border-[#ea6f2a]/40 bg-[#ea6f2a]/10 px-3.5 py-1 text-xs font-mono font-bold tracking-widest text-[#ea6f2a] uppercase shadow-[0_0_15px_rgba(234,111,42,0.2)]">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>OFFICIAL SHOPIFY STOREFRONT // {shopTitle.toUpperCase()}</span>
+            <span>OFFICIAL STARCAST STOREFRONT // {shopTitle.toUpperCase()}</span>
           </div>
 
           <h1 className="mt-4 text-3xl font-black tracking-tight text-[#f5f7ff] sm:text-5xl lg:text-6xl">
@@ -222,7 +241,7 @@ function MerchCatalog({
           </h1>
 
           <p className="mt-4 text-base text-[#9a9fc4] sm:text-lg leading-relaxed">
-            Official StarCast broadcast apparel, snapbacks, custom varsity jackets, and cosmic accessories. Powered by the live Shopify Storefront API with instant cart checkout and express worldwide delivery.
+            Official StarCast broadcast apparel, snapbacks, hoodies, and cosmic accessories. Add multiple items to your cart or use 1-click Instant Checkout right here on StarCast Online.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -233,24 +252,13 @@ function MerchCatalog({
               <ShoppingBag className="h-4 w-4" />
               <span>View Cart {totalQuantity > 0 ? `(${totalQuantity})` : ""}</span>
             </Button>
-
-            <Button
-              asChild
-              variant="outline"
-              className="border-[#20205a] bg-[#0c0c3f]/80 text-[#cbd0f2] hover:text-white hover:bg-[#20205a] font-bold px-5 py-2.5 rounded-xl"
-            >
-              <a href={storeUrl} target="_blank" rel="noopener noreferrer">
-                <Store className="h-4 w-4 mr-2 text-[#20efe0]" />
-                Shopify Portal <ExternalLink className="h-3.5 w-3.5 ml-1.5 opacity-70" />
-              </a>
-            </Button>
           </div>
 
           {/* Quick Perks / Trust Signals */}
           <div className="mt-6 flex flex-wrap gap-4 text-xs font-semibold text-[#c5caea]">
             <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
               <ShieldCheck className="h-4 w-4 text-[#20efe0]" />
-              <span>Shopify Storefront GraphQL</span>
+              <span>1-Click Instant Checkout</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
               <Truck className="h-4 w-4 text-[#ffd166]" />
@@ -258,7 +266,7 @@ function MerchCatalog({
             </div>
             <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
               <RotateCcw className="h-4 w-4 text-[#ea6f2a]" />
-              <span>Official 100% Broadcast Merch</span>
+              <span>30-Day Free Returns</span>
             </div>
           </div>
         </div>
@@ -427,25 +435,25 @@ function MerchCatalog({
                 {/* Action Buttons */}
                 <div className="mt-4 pt-3 border-t border-[#20205a]/60 flex items-center gap-2">
                   <Button
-                    onClick={(e) => handleQuickAdd(product, e)}
+                    onClick={(e) => handleQuickBuyNow(product, e)}
                     disabled={!product.availableForSale}
                     size="sm"
                     className="flex-1 bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] text-black hover:opacity-90 text-xs font-black h-9 rounded-xl shadow-md gap-1.5 disabled:opacity-50"
                   >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>{product.availableForSale ? "Add to Cart" : "Sold Out"}</span>
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>{product.availableForSale ? "Buy Now" : "Sold Out"}</span>
                   </Button>
 
                   <Button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      openProductModal(product)
-                    }}
+                    onClick={(e) => handleQuickAdd(product, e)}
+                    disabled={!product.availableForSale}
                     variant="outline"
                     size="sm"
-                    className="border-[#20205a] bg-[#05052d]/60 text-xs text-[#c5caea] hover:bg-[#05052d] hover:text-white h-9 rounded-xl px-3"
+                    title="Add to Supply Cart"
+                    className="border-[#20205a] bg-[#05052d]/80 text-xs text-[#20efe0] hover:border-[#20efe0]/60 hover:bg-[#20efe0]/10 font-bold h-9 rounded-xl px-3 gap-1 disabled:opacity-50"
                   >
-                    Options
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>+ Cart</span>
                   </Button>
                 </div>
               </div>
@@ -665,10 +673,9 @@ function MerchCatalog({
                         variant="outline"
                         className="flex-1 h-12 rounded-xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-extrabold text-xs sm:text-sm transition-all gap-2"
                       >
-                        <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
+                        <a href={activeVariantCheckoutUrl}>
                           <Lock className="w-4 h-4 text-[#ea6f2a]" />
-                          <span>Instant Checkout</span>
-                          <ExternalLink className="w-3.5 h-3.5 opacity-70 ml-1" />
+                          <span>Buy Now (Instant Checkout)</span>
                         </a>
                       </Button>
                     ) : (
@@ -693,7 +700,7 @@ function MerchCatalog({
                   </div>
 
                   <p className="text-center text-[11px] text-[#7f84ad]">
-                    Processed securely by Shopify with multi-currency support and encrypted checkout.
+                    Encrypted express checkout with instant order fulfillment &amp; 30-day returns.
                   </p>
                 </div>
               </div>

@@ -61,7 +61,7 @@ export function CartDrawer() {
                 )}
               </h3>
               <p className="text-[11px] font-mono text-[#9a9fc4]">
-                StarCast Supply Co. // Shopify Checkout
+                StarCast Supply Co. // Express Checkout
               </p>
             </div>
           </div>
@@ -174,7 +174,7 @@ export function CartDrawer() {
               <div className="flex items-center justify-between text-[#9a9fc4]">
                 <span>Taxes &amp; Shipping</span>
                 <span className="text-[11px] text-[#20efe0]">
-                  Calculated at Shopify checkout
+                  Calculated at checkout
                 </span>
               </div>
             </div>
@@ -187,12 +187,12 @@ export function CartDrawer() {
               {isCheckingOut ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Connecting to Shopify...</span>
+                  <span>Opening Express Checkout...</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>Checkout With Shopify</span>
+                  <span>Proceed to Checkout</span>
                   <ArrowRight className="w-4 h-4 ml-1" />
                 </>
               )}
@@ -200,7 +200,7 @@ export function CartDrawer() {
 
             <div className="flex items-center justify-center gap-2 text-[11px] text-[#7f84ad]">
               <ShieldCheck className="w-3.5 h-3.5 text-[#20efe0]" />
-              <span>Direct encrypted checkout powered by Shopify</span>
+              <span>Encrypted express checkout &bull; Automatic fulfillment</span>
             </div>
           </div>
         )}

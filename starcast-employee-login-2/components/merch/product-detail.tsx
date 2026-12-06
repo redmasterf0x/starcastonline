@@ -355,10 +355,9 @@ export function ProductDetail({ product, relatedProducts }: ProductDetailProps) 
                   variant="outline"
                   className="flex-1 h-14 rounded-2xl border-[#ea6f2a]/60 bg-[#ea6f2a]/10 hover:bg-[#ea6f2a]/20 text-[#ea6f2a] hover:text-white font-black text-sm transition-all gap-2"
                 >
-                  <a href={activeVariantCheckoutUrl} target="_blank" rel="noopener noreferrer">
+                  <a href={activeVariantCheckoutUrl}>
                     <Lock className="w-4 h-4 text-[#ea6f2a]" />
-                    <span>Shopify Instant Buy</span>
-                    <ExternalLink className="w-4 h-4 opacity-70 ml-1" />
+                    <span>Buy Now (Instant Checkout)</span>
                   </a>
                 </Button>
               ) : (
