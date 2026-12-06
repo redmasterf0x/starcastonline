@@ -58,7 +58,7 @@ export default function ReturnPolicyPage() {
             Store <span className="text-[#ffd166]">Return &amp; Refund</span> Policy
           </h1>
           <p className="text-sm text-[#9a9fc4]">
-            Last updated: November 10, 2026 &middot; StarCast Live Media LLC &middot; Topeka, Kansas
+            Last updated: December 6, 2026 &middot; StarCast Live Media LLC &middot; Topeka, Kansas
           </p>
         </header>
 
@@ -244,7 +244,11 @@ export default function ReturnPolicyPage() {
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-[#ea6f2a] font-bold">&bull;</span>
-                      <span><strong>Event Tickets:</strong> Paid online tickets are eligible for full refunds if an event is cancelled by the act or venue (covered by our 24-hour post-event Stripe escrow hold).</span>
+                      <span><strong>Online Event Tickets:</strong> Paid online tickets are eligible for automatic full Stripe refunds if an event is cancelled or deleted by the organizer/venue (protected by our 24-hour post-event Stripe escrow hold).</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-[#ea6f2a] font-bold">&bull;</span>
+                      <span><strong>In-Person Door Sales (Cash &amp; Door Card):</strong> Door cash and in-person door card purchases settle directly to the organizer at the door outside online escrow; any refunds for in-person door tickets are handled directly by the event organizer or venue.</span>
                     </li>
                   </ul>
                 </div>

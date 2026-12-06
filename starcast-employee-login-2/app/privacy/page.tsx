@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
             StarCast Media <span className="text-[#ea6f2a]">Privacy Policy</span>
           </h1>
           <p className="text-sm text-[#9a9fc4]">
-            Effective Date: January 1, 2026 &middot; Last Revised: November 10, 2026 &middot; StarCast Live Media LLC
+            Effective Date: January 1, 2026 &middot; Last Revised: December 6, 2026 &middot; StarCast Live Media LLC
           </p>
         </header>
 
@@ -108,10 +108,10 @@ export default function PrivacyPolicyPage() {
                 <strong>Artist &amp; Music Data:</strong> Band titles, artist names, album art, audio master files, lyrics, producer credits, and <strong>Acoustic Fingerprints</strong> (SHA-256 master hashes and spectral perceptual fingerprints generated for copyright prior-art protection).
               </li>
               <li>
-                <strong>Event Ticketing, Payouts &amp; Financial Information:</strong> When you purchase tickets, merch, or sponsor packages, payments are processed directly through <strong>Stripe</strong>. StarCast does not store complete credit card numbers, bank account numbers, routing numbers, or Social Security numbers on our servers. When bands or production crew members connect payout accounts (such as checking accounts or Chime / Stride Bank) to receive earnings, all financial tokenization, KYC verification, and banking operations are managed securely via <strong>Stripe Connect</strong>. StarCast stores only payout transaction reference IDs, transfer timestamps, 10% online platform fee breakdowns, door cash logs, and dollar amounts to render transparent member accounting ledgers and support 1099/CSV tax reporting compliance in <strong>Ticket Seller Central</strong>.
+                <strong>Event Ticketing, Guest Checkout, Payouts &amp; Financial Information:</strong> Buyers may purchase online event tickets or complete walk-up Door Card payments without creating a StarCast account; we collect only the name and email needed to deliver QR passes, receipts, and cancellation notices. All card payments are processed directly through <strong>Stripe</strong>—StarCast never stores complete credit card numbers, bank account numbers, routing numbers, or Social Security numbers on our servers. When ticket sellers, bands, or production crew members connect payout accounts via <strong>Stripe Connect</strong>, all financial tokenization and KYC verification are managed by Stripe. StarCast stores only payout transaction reference IDs, transfer timestamps, 10% online platform fee breakdowns, and separate Online / In-Person Card / Door Cash logs to render accounting ledgers and tax CSV exports in <strong>Ticket Seller Central</strong>. To protect attendee privacy, assigned door-only scanners view masked attendee emails and cannot access unused physical pre-sale QR tokens or seller gross totals.
               </li>
               <li>
-                <strong>Merchandise Orders:</strong> Online merch transactions at <code>/merch</code> are executed via the <strong>Shopify Storefront API</strong>. Shopify securely handles payment processing, billing, and fulfillment addresses.
+                <strong>Merchandise Orders:</strong> Online merch transactions at <code>/merch</code> are executed via the <strong>Shopify Storefront API</strong> (<code>starcastsupply.myshopify.com</code>). Shopify securely handles payment processing, billing, and fulfillment addresses.
               </li>
               <li>
                 <strong>Community Interactions:</strong> Public posts, comments, StarVote poll votes, cosmic reactions, The Deck 24h wall posts, friend connections, and private one-on-one direct messages (DMs).
@@ -213,11 +213,11 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="space-y-2 text-xs sm:text-sm text-[#c4c7da]">
               <p>
-                <strong>Self-Service Account Deletion:</strong> You can delete your account instantly by visiting our dedicated deletion portal at{" "}
+                <strong>Self-Service Account Deletion:</strong> While signed in to your verified account, you can delete your account immediately by visiting our dedicated deletion portal at{" "}
                 <Link href="/delete-account" className="text-red-400 underline font-semibold">
                   starcast.online/delete-account
                 </Link>{" "}
-                or navigating to your Dashboard &rarr; Account Settings &rarr; Delete Account.
+                or navigating to your Dashboard &rarr; Account Settings &rarr; Delete Account. To protect against unauthorized third-party deletion, requests submitted while signed out are logged for owner verification with a confirmation email sent to the account holder before any data is removed.
               </p>
               <p>
                 <strong>What is Deleted:</strong> Your profile record, usernames, friend relationships, direct messages, phone verifications, uploaded avatars, comments, and community posts will be permanently purged from our primary database.
@@ -246,8 +246,9 @@ export default function PrivacyPolicyPage() {
             <p>We work with trusted third-party cloud infrastructure providers to power specific platform functions:</p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li><strong>Google Cloud &amp; Firebase:</strong> App Hosting, Cloud Storage, and Authentication.</li>
-              <li><strong>Stripe:</strong> Payment processing, ticket checkout, and band Connect escrow payouts.</li>
-              <li><strong>Shopify:</strong> Merchandise catalog, shopping cart, and fulfillment.</li>
+              <li><strong>Google Maps:</strong> Embedded venue mini-maps and optional turn-by-turn directions links on public event and ticket pages.</li>
+              <li><strong>Stripe:</strong> Payment processing, online &amp; in-person door card checkout, and Stripe Connect Express payouts.</li>
+              <li><strong>Shopify:</strong> StarCast Supply Co. (<code>starcastsupply.myshopify.com</code>) merchandise catalog, shopping cart, and fulfillment.</li>
               <li><strong>Twilio:</strong> Enterprise SMS one-time passcodes and production crew alerts.</li>
               <li><strong>Resend:</strong> Transactional order confirmations and ticket delivery emails.</li>
               <li><strong>AcoustID &amp; MusicBrainz:</strong> Open commercial audio fingerprint database queries.</li>
