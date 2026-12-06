@@ -5,6 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { ResponsiveHeader } from "@/components/responsive-header"
 import { Footer } from "@/components/footer"
+import { EventLocationMap } from "@/components/tickets/event-location-map"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -394,6 +395,17 @@ export function TicketClient({
             </div>
           </div>
         </div>
+
+        {/* Interactive Venue Mini Map & Directions (Screen Only) */}
+        {(event.venueAddress || event.venueName) && (
+          <div className="w-full max-w-2xl mt-6 print:hidden">
+            <EventLocationMap
+              venueName={event.venueName}
+              venueAddress={event.venueAddress}
+              compact
+            />
+          </div>
+        )}
 
         {/* Print Stylesheet Overrides */}
         <style jsx global>{`

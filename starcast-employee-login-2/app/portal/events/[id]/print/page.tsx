@@ -11,10 +11,12 @@ const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
 
 export default async function PrintEventTicketsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ order?: string; source?: string }>
 }) {
-  const { id } = await params
+  const [{ id }, sp] = await Promise.all([params, searchParams])
   const session = await auth.api.getSession({ headers: await headers() }).catch(() => null)
   if (!session?.user) {
     redirect(`/login?redirect=/portal/events/${id}/print`)
@@ -35,11 +37,14 @@ export default async function PrintEventTicketsPage({
       })
       return {
         id: t.id,
+        orderId: t.orderId,
         ticketNumber: t.ticketNumber,
         ticketTier: t.ticketTier || "general",
         qrToken: t.qrToken,
         holderName: t.holderName,
         status: t.status,
+        unitPriceCents: t.unitPriceCents,
+        source: t.source,
         qrDataUrl,
       }
     })
@@ -64,6 +69,9 @@ export default async function PrintEventTicketsPage({
         status: data.event.status,
       }}
       organizerName={data.organizerName || "StarCast Event"}
+      canGeneratePhysical={Boolean(data.canGeneratePhysical)}
+      initialOrderId={sp?.order || null}
+      initialSource={sp?.source || null}
       tickets={ticketsWithQr}
     />
   )

@@ -160,7 +160,7 @@ export function EventScannerClient({
     totalCents: number
     guestName: string
   } | null>(null)
-  const [cashMsg, setCashMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null)
+  const [cashMsg, setCashMsg] = useState<{ type: "ok" | "err"; text: string; orderId?: string } | null>(null)
 
   // Ticket scanned confirmation popup
   const [scanPopup, setScanPopup] = useState<{
@@ -420,6 +420,7 @@ export function EventScannerClient({
         setCashMsg({
           type: "ok",
           text: `Recorded ${res.ticketsSold} ${label} ticket(s) — $${((res.totalCents || 0) / 100).toFixed(2)} (Checked In)`,
+          orderId: res.order?.id,
         })
         setCashQty(1)
         setCashGuestName("")
@@ -506,6 +507,7 @@ export function EventScannerClient({
         setCashMsg({
           type: "ok",
           text: `In-person card paid & checked in (${res.quantity || 1}x — $${((res.totalCents || 0) / 100).toFixed(2)})`,
+          orderId: res.orderId,
         })
         await refreshData()
       } else if (res.error) {
@@ -683,28 +685,26 @@ export function EventScannerClient({
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="border-[#20efe0]/40 bg-[#05052d] text-[#20efe0] hover:bg-[#20efe0]/15 font-bold rounded-xl h-9 px-3.5 text-xs"
+            >
+              <Link href={`/portal/events/${event.id}/print`}>
+                <Printer className="w-3.5 h-3.5 mr-1.5" />
+                Print Tickets
+              </Link>
+            </Button>
             {canEdit && (
-              <>
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="border-[#20efe0]/40 bg-[#05052d] text-[#20efe0] hover:bg-[#20efe0]/15 font-bold rounded-xl h-9 px-3.5 text-xs"
-                >
-                  <Link href={`/portal/events/${event.id}/print`}>
-                    <Printer className="w-3.5 h-3.5 mr-1.5" />
-                    Print Physical Tickets
-                  </Link>
-                </Button>
-                <Button
-                  onClick={openEditModal}
-                  size="sm"
-                  className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-bold rounded-xl h-9 px-3.5 text-xs"
-                >
-                  <Pencil className="w-3.5 h-3.5 mr-1.5" />
-                  Edit Ticket / Event
-                </Button>
-              </>
+              <Button
+                onClick={openEditModal}
+                size="sm"
+                className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-bold rounded-xl h-9 px-3.5 text-xs"
+              >
+                <Pencil className="w-3.5 h-3.5 mr-1.5" />
+                Edit Ticket / Event
+              </Button>
             )}
             <Button
               asChild
@@ -1077,13 +1077,23 @@ export function EventScannerClient({
 
           {cashMsg && (
             <div
-              className={`p-3 rounded-xl text-xs border ${
+              className={`p-3 rounded-xl text-xs border flex flex-wrap items-center justify-between gap-2 ${
                 cashMsg.type === "ok"
                   ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
                   : "bg-red-950/40 border-red-500/40 text-red-200"
               }`}
             >
-              {cashMsg.text}
+              <span>{cashMsg.text}</span>
+              {cashMsg.type === "ok" && cashMsg.orderId && (
+                <Link
+                  href={`/portal/events/${event.id}/print?order=${cashMsg.orderId}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#20efe0] text-[#05051f] font-extrabold hover:bg-[#19cbbd] transition-colors shrink-0"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print Ticket
+                </Link>
+              )}
             </div>
           )}
 
@@ -1109,7 +1119,7 @@ export function EventScannerClient({
                         ({ord.quantity} {ord.quantity === 1 ? "ticket" : "tickets"})
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <span
                         className={`font-mono font-bold ${
                           isCardOrder ? "text-[#20efe0]" : "text-emerald-400"
@@ -1117,9 +1127,18 @@ export function EventScannerClient({
                       >
                         ${(ord.totalCents / 100).toFixed(2)}
                       </span>
-                      <span className="font-mono text-[#9a9fc4]">
+                      <span className="font-mono text-[#9a9fc4] hidden sm:inline">
                         {new Date(ord.createdAt).toLocaleTimeString("en-US", { timeZone: "America/Chicago" })}
                       </span>
+                      <Link
+                        href={`/portal/events/${event.id}/print?order=${ord.id}`}
+                        target="_blank"
+                        title="Print this in-person ticket"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#20205a] bg-[#0c0c3f] hover:border-[#20efe0]/60 text-[#20efe0] text-[11px] font-bold transition-colors"
+                      >
+                        <Printer className="w-3 h-3" />
+                        Print
+                      </Link>
                     </div>
                   </div>
                 )

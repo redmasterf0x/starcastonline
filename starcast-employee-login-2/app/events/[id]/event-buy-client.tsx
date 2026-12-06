@@ -10,6 +10,7 @@ import {
   adminReviewTicketEvent,
   type EventCustomLink,
 } from "@/app/actions/band-tickets"
+import { EventLocationMap } from "@/components/tickets/event-location-map"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -430,9 +431,28 @@ export function EventBuyClient({
                     {event.venueAddress && (
                       <p className="text-xs text-[#9a9fc4]">{event.venueAddress}</p>
                     )}
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                        event.venueAddress
+                          ? `${event.venueName}, ${event.venueAddress}`
+                          : event.venueName
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#20efe0] hover:underline mt-1"
+                    >
+                      Get Directions <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
                 </div>
               </div>
+
+              {(event.venueAddress || event.venueName) && (
+                <EventLocationMap
+                  venueName={event.venueName}
+                  venueAddress={event.venueAddress}
+                />
+              )}
 
               {event.vipEnabled && (
                 <div className="rounded-2xl border border-[#ffd166]/45 bg-gradient-to-br from-[#241a05]/85 via-[#0c0c3f] to-[#05052d] p-4 space-y-2.5">

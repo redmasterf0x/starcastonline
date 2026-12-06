@@ -2365,7 +2365,7 @@ export async function issuePhysicalPrintTickets({
   }
 }
 
-/** Load event and its physical pre-sale tickets for the printable sheet page */
+/** Load event and its physical pre-sale + in-person door tickets (Cash & Card) for the printable sheet page */
 export async function getEventPrintTicketsData(eventId: string) {
   try {
     const viewer = await requireViewer()
@@ -2377,32 +2377,63 @@ export async function getEventPrintTicketsData(eventId: string) {
       : null
 
     const isCreator = isEventOwner(event, band, viewer.userId)
-    if (!isCreator && !viewer.isAdmin) {
-      return { success: false, error: "Unauthorized to access printable physical tickets for this event." }
+    const isAssigned = await isAssignedEventScanner(eventId, viewer.userId)
+    if (!isCreator && !viewer.isAdmin && !isAssigned) {
+      return { success: false, error: "Unauthorized to access printable tickets for this event." }
     }
     if (event.status !== "active" && event.status !== "sold_out" && !viewer.isAdmin) {
       return {
         success: false,
-        error: "Physical tickets can only be printed after StarCast Admin approves this event.",
+        error: "Tickets can only be printed after StarCast Admin approves this event.",
       }
     }
 
-    const instances = await db
-      .select()
+    const canGeneratePhysical = Boolean(isCreator || viewer.isAdmin)
+
+    const rows = await db
+      .select({
+        instance: bandTicketInstances,
+        orderUnitPriceCents: bandTicketOrders.unitPriceCents,
+        orderStripeSessionId: bandTicketOrders.stripeSessionId,
+      })
       .from(bandTicketInstances)
+      .leftJoin(bandTicketOrders, eq(bandTicketOrders.id, bandTicketInstances.orderId))
       .where(
         and(
           eq(bandTicketInstances.eventId, eventId),
-          eq(bandTicketInstances.holderEmail, "physical@print.starcast.online")
+          inArray(bandTicketInstances.holderEmail, [
+            "physical@print.starcast.online",
+            "cash@door.starcast.online",
+            "card@door.starcast.online",
+          ])
         )
       )
       .orderBy(asc(bandTicketInstances.ticketNumber))
+
+    const tickets = rows.map(({ instance, orderUnitPriceCents, orderStripeSessionId }) => {
+      const source: "physical_presale" | "door_cash" | "door_card" =
+        instance.holderEmail === "card@door.starcast.online" ||
+        isDoorCardSession(orderStripeSessionId)
+          ? "door_card"
+          : instance.holderEmail === "cash@door.starcast.online" ||
+              orderStripeSessionId === "cash-door"
+            ? "door_cash"
+            : "physical_presale"
+
+      return {
+        ...instance,
+        unitPriceCents:
+          typeof orderUnitPriceCents === "number" ? orderUnitPriceCents : event.priceCents,
+        source,
+      }
+    })
 
     return {
       success: true,
       event,
       organizerName: band?.name || event.organizerName || "StarCast Event",
-      tickets: instances,
+      canGeneratePhysical,
+      tickets,
     }
   } catch (err: any) {
     console.error("getEventPrintTicketsData error:", err)

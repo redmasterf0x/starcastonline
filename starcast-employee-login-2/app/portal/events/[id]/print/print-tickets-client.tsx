@@ -11,11 +11,14 @@ import { ArrowLeft, Printer, Plus, Loader2, QrCode, Scissors } from "lucide-reac
 
 interface PrintableTicket {
   id: string
+  orderId: string
   ticketNumber: number
   ticketTier?: string
   qrToken: string
   holderName: string
   status: string
+  unitPriceCents: number
+  source: "physical_presale" | "door_cash" | "door_card"
   qrDataUrl: string
 }
 
@@ -37,12 +40,18 @@ interface PrintTicketsClientProps {
     status?: string
   }
   organizerName: string
+  canGeneratePhysical?: boolean
+  initialOrderId?: string | null
+  initialSource?: string | null
   tickets: PrintableTicket[]
 }
 
 export function PrintTicketsClient({
   event,
   organizerName,
+  canGeneratePhysical = true,
+  initialOrderId = null,
+  initialSource = null,
   tickets,
 }: PrintTicketsClientProps) {
   const router = useRouter()
@@ -50,7 +59,18 @@ export function PrintTicketsClient({
   const [label, setLabel] = useState("Physical Pre-Sale Ticket")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [onlyValid, setOnlyValid] = useState(true)
+  const [onlyValidPresale, setOnlyValidPresale] = useState(true)
+  const [orderFilter, setOrderFilter] = useState<string | null>(initialOrderId)
+  const [sourceTab, setSourceTab] = useState<"all" | "physical_presale" | "door_cash" | "door_card">(() => {
+    if (
+      initialSource === "physical_presale" ||
+      initialSource === "door_cash" ||
+      initialSource === "door_card"
+    ) {
+      return initialSource
+    }
+    return "all"
+  })
 
   const formattedDate = new Date(event.eventDate).toLocaleDateString("en-US", {
     timeZone: "America/Chicago",
@@ -61,10 +81,20 @@ export function PrintTicketsClient({
   })
 
   const isApprovedEvent = event.status === "active" || event.status === "sold_out"
+
+  const presaleCount = tickets.filter((t) => t.source === "physical_presale").length
+  const doorCashCount = tickets.filter((t) => t.source === "door_cash").length
+  const doorCardCount = tickets.filter((t) => t.source === "door_card").length
+
   const visibleTickets = isApprovedEvent
-    ? onlyValid
-      ? tickets.filter((t) => t.status === "valid")
-      : tickets
+    ? tickets.filter((t) => {
+        if (orderFilter && t.orderId !== orderFilter) return false
+        if (sourceTab !== "all" && t.source !== sourceTab) return false
+        if (onlyValidPresale && t.source === "physical_presale" && t.status !== "valid") {
+          return false
+        }
+        return true
+      })
     : []
 
   async function handleMintBatch(e: React.FormEvent) {
@@ -119,7 +149,7 @@ export function PrintTicketsClient({
             className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-extrabold rounded-xl h-10 px-5 text-sm shadow-lg"
           >
             <Printer className="w-4 h-4 mr-2" />
-            Print {visibleTickets.length} Physical Ticket{visibleTickets.length === 1 ? "" : "s"}
+            Print {visibleTickets.length} Ticket{visibleTickets.length === 1 ? "" : "s"}
           </Button>
         </div>
 
@@ -127,7 +157,7 @@ export function PrintTicketsClient({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-white">
-                Print Physical Pre-Sale Tickets
+                Print Physical &amp; In-Person Tickets
               </h1>
               <p className="text-xs sm:text-sm text-[#9a9fc4]">
                 {organizerName} &mdash; <strong className="text-white">{event.title}</strong> ({formattedDate}) &bull;{" "}
@@ -139,19 +169,62 @@ export function PrintTicketsClient({
             <label className="inline-flex items-center gap-2 text-xs text-[#cbd0f2] cursor-pointer">
               <input
                 type="checkbox"
-                checked={onlyValid}
-                onChange={(e) => setOnlyValid(e.target.checked)}
+                checked={onlyValidPresale}
+                onChange={(e) => setOnlyValidPresale(e.target.checked)}
                 className="rounded border-[#20205a]"
               />
-              Hide already-scanned tickets
+              Hide already-scanned pre-sale tickets
             </label>
+          </div>
+
+          {/* Filter Tabs: Physical Pre-Sale vs In-Person Door Cash vs In-Person Card */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            <div className="inline-flex flex-wrap rounded-xl bg-[#05052d] border border-[#20205a] p-1 gap-1 text-xs">
+              {(
+                [
+                  { id: "all", label: `All (${tickets.length})` },
+                  { id: "physical_presale", label: `Physical Pre-Sale (${presaleCount})` },
+                  { id: "door_cash", label: `Door Cash (${doorCashCount})` },
+                  { id: "door_card", label: `In-Person Card (${doorCardCount})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setSourceTab(tab.id)
+                    setOrderFilter(null)
+                  }}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                    sourceTab === tab.id && !orderFilter
+                      ? "bg-[#ea6f2a] text-white"
+                      : "text-[#9a9fc4] hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {orderFilter && (
+              <div className="flex items-center gap-2 rounded-xl border border-[#20efe0]/40 bg-[#20efe0]/10 px-3 py-1.5 text-xs text-[#20efe0]">
+                <span className="font-bold">Showing selected in-person order</span>
+                <button
+                  type="button"
+                  onClick={() => setOrderFilter(null)}
+                  className="underline font-extrabold hover:text-white"
+                >
+                  Show All
+                </button>
+              </div>
+            )}
           </div>
 
           {!isApprovedEvent ? (
             <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/45 text-amber-200 text-xs sm:text-sm">
-              <strong>Waiting for StarCast Admin Approval:</strong> Physical pre-sale QR tickets unlock for generation and printing as soon as StarCast Admin approves this event.
+              <strong>Waiting for StarCast Admin Approval:</strong> Physical &amp; in-person QR tickets unlock for generation and printing as soon as StarCast Admin approves this event.
             </div>
-          ) : (
+          ) : canGeneratePhysical ? (
             <form
               onSubmit={handleMintBatch}
               className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-3 border-t border-[#20205a]/70"
@@ -199,7 +272,7 @@ export function PrintTicketsClient({
                 </Button>
               </div>
             </form>
-          )}
+          ) : null}
 
           {error && (
             <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs">
@@ -262,8 +335,8 @@ export function PrintTicketsClient({
                     <span className="font-black">
                       {t.ticketTier === "vip"
                         ? `★ VIP TABLE ($${((event.vipPriceCents || 0) / 100).toFixed(2)})`
-                        : event.priceCents > 0
-                        ? `$${(event.priceCents / 100).toFixed(2)}`
+                        : t.unitPriceCents > 0
+                        ? `$${(t.unitPriceCents / 100).toFixed(2)}`
                         : "FREE PASS"}
                     </span>
                     <span className="text-[10px] text-gray-600 truncate">
@@ -285,8 +358,12 @@ export function PrintTicketsClient({
                   <span className="text-[9px] font-mono text-gray-600 mt-1">
                     {t.qrToken.slice(0, 8).toUpperCase()}
                   </span>
-                  <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500">
-                    Scan at Door
+                  <span className="text-[8px] font-bold uppercase tracking-wider text-gray-700">
+                    {t.source === "door_card"
+                      ? "In-Person Card • Paid"
+                      : t.source === "door_cash"
+                        ? "Door Cash • Paid"
+                        : "Scan at Door"}
                   </span>
                 </div>
               </div>
