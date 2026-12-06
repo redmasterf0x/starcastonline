@@ -2067,6 +2067,13 @@ export async function verifyAndFulfillDoorCardSale(
       }
     }
 
+    if (existingOrder.status !== "pending" && existingOrder.status !== "paid") {
+      return {
+        success: false,
+        error: `Door card order status is ${existingOrder.status}.`,
+      }
+    }
+
     const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null
 
     const txOutcome = await db.transaction(async (tx) => {
@@ -2398,6 +2405,15 @@ export async function getEventPrintTicketsData(eventId: string) {
     }
 
     const canGeneratePhysical = Boolean(isCreator || viewer.isAdmin)
+    // Security: Door-only helpers can print already-checked-in door cash/card receipts,
+    // but cannot access unused physical pre-sale QR codes.
+    const allowedHolderEmails = canGeneratePhysical
+      ? [
+          "physical@print.starcast.online",
+          "cash@door.starcast.online",
+          "card@door.starcast.online",
+        ]
+      : ["cash@door.starcast.online", "card@door.starcast.online"]
 
     const rows = await db
       .select({
@@ -2410,11 +2426,7 @@ export async function getEventPrintTicketsData(eventId: string) {
       .where(
         and(
           eq(bandTicketInstances.eventId, eventId),
-          inArray(bandTicketInstances.holderEmail, [
-            "physical@print.starcast.online",
-            "cash@door.starcast.online",
-            "card@door.starcast.online",
-          ])
+          inArray(bandTicketInstances.holderEmail, allowedHolderEmails)
         )
       )
       .orderBy(asc(bandTicketInstances.ticketNumber))

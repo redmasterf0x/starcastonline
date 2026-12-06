@@ -16,6 +16,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
+  await rollForwardRecurringEvents().catch(() => 0)
   const [row] = await db
     .select({
       event: bandEvents,

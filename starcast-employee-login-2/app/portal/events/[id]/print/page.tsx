@@ -7,7 +7,11 @@ import { PrintTicketsClient } from "./print-tickets-client"
 
 export const dynamic = "force-dynamic"
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://starcast.online"
+const baseUrl = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_BASE_URL ||
+  "https://starcast.online"
+).replace(/\/$/, "")
 
 export default async function PrintEventTicketsPage({
   params,

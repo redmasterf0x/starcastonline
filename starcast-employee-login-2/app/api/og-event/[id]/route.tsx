@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og"
 import { db } from "@/lib/db"
 import { bandEvents, bands, uploadedBlobs } from "@/lib/db/schema"
+import { rollForwardRecurringEvents } from "@/lib/recurring-events"
 import { eq, or } from "drizzle-orm"
 
 export const runtime = "nodejs"
@@ -107,6 +108,7 @@ export async function GET(
   let previewImageDataUrl: string | null = null
 
   try {
+    await rollForwardRecurringEvents().catch(() => 0)
     const [row] = await db
       .select({
         event: bandEvents,
