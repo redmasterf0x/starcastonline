@@ -21,6 +21,8 @@ export async function generateMetadata({
     .select({
       event: bandEvents,
       bandName: bands.name,
+      bandBannerUrl: bands.bannerUrl,
+      bandLogoUrl: bands.logoUrl,
     })
     .from(bandEvents)
     .leftJoin(bands, eq(bands.id, bandEvents.bandId))
@@ -64,7 +66,21 @@ export async function generateMetadata({
     ? new Date(row.event.updatedAt).getTime()
     : Date.now()
   const canonicalUrl = `${baseUrl}/events/${id}`
-  const ogImageUrl = `${baseUrl}/api/og-event/${id}?v=${versionStamp}`
+
+  const toAbsoluteUrl = (raw?: string | null) => {
+    const clean = raw?.trim()
+    if (!clean) return null
+    if (clean.startsWith("https://") || clean.startsWith("http://")) return clean
+    return `${baseUrl}${clean.startsWith("/") ? "" : "/"}${clean}`
+  }
+
+  // Prefer the direct event flyer image URL first so Facebook/iMessage load the exact flyer instantly (no Satori timeout)
+  const directFlyerUrl =
+    toAbsoluteUrl(row.event.flyerUrl) ||
+    toAbsoluteUrl(row.bandBannerUrl) ||
+    toAbsoluteUrl(row.bandLogoUrl)
+  const fallbackOgUrl = `${baseUrl}/api/og-event/${id}?v=${versionStamp}`
+  const primaryImageUrl = directFlyerUrl || fallbackOgUrl
 
   return {
     title: `${ogTitle} | ${hostName} — StarCast Tickets`,
@@ -80,7 +96,8 @@ export async function generateMetadata({
       description,
       images: [
         {
-          url: ogImageUrl,
+          url: primaryImageUrl,
+          secureUrl: primaryImageUrl,
           width: 1200,
           height: 630,
           alt: ogTitle,
@@ -91,7 +108,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: ogTitle,
       description,
-      images: [ogImageUrl],
+      images: [primaryImageUrl],
     },
   }
 }
