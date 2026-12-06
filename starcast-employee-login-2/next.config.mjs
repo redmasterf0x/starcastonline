@@ -20,6 +20,8 @@ const nextConfig = {
   },
   // Disable trailing slash redirects so webhooks work
   skipTrailingSlashRedirect: true,
+  // Ensure OpenGraph & Twitter <meta> tags always render inside <head> (never streamed into <body>) so Facebook/iMessage/Discord scrapers always see event thumbnails
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       {

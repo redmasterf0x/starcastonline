@@ -223,18 +223,20 @@ export async function GET(
             gap: "44px",
           }}
         >
-          {/* Left: Event Preview Picture */}
+          {/* Left: Event Preview Picture (full uncropped flyer) */}
           {previewImageDataUrl ? (
             <div
               style={{
-                width: "430px",
-                height: "520px",
-                borderRadius: "28px",
+                width: "490px",
+                height: "510px",
+                borderRadius: "24px",
                 overflow: "hidden",
                 border: "3px solid rgba(255, 209, 102, 0.45)",
                 boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
-                background: "#05052d",
+                background: "#05051f",
                 display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
                 flexShrink: 0,
               }}
             >
@@ -244,7 +246,7 @@ export async function GET(
                 style={{
                   width: "100%",
                   height: "100%",
-                  objectFit: "cover",
+                  objectFit: "contain",
                 }}
               />
             </div>
@@ -327,7 +329,7 @@ export async function GET(
                   letterSpacing: "0.08em",
                 }}
               >
-                ★ STARCAST TICKETS
+                STARCAST TICKETS
               </div>
               <div
                 style={{

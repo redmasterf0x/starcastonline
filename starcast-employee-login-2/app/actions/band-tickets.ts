@@ -4,7 +4,7 @@ import { stripe } from "@/lib/stripe"
 import { db } from "@/lib/db"
 import { bands, bandEvents, bandTicketOrders, bandTicketInstances, bandEventScanners, user, profiles } from "@/lib/db/schema"
 import { eq, and, desc, gte, sql, asc, ilike, inArray, or } from "drizzle-orm"
-import { requireViewer, requireStaff, requireAdmin } from "@/lib/permissions"
+import { requireViewer, requireStaff, requireAdmin, getViewerPermissions } from "@/lib/permissions"
 import { revalidatePath } from "next/cache"
 import { sendEventCancelledRefundEmail } from "@/lib/email"
 import { broadcastNewTicketNotification } from "@/app/actions/notifications"
@@ -1972,8 +1972,8 @@ export async function createDoorCardCheckout({
           sale_channel: "in_person_card",
         },
       },
-      success_url: `${baseUrl}/portal/events/${event.id}?door_card_session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/portal/events/${event.id}?door_card_cancelled=1`,
+      success_url: `${baseUrl}/tickets/door-confirmed?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/tickets/door-confirmed?cancelled=1&event=${event.id}`,
     })
 
     await db
@@ -2019,7 +2019,7 @@ export async function verifyAndFulfillDoorCardSale(
   options?: { skipRevalidate?: boolean }
 ) {
   try {
-    const viewer = await requireViewer()
+    const viewer = await getViewerPermissions().catch(() => null)
     const cleanSessionId = (rawSessionId || "").trim().replace(/^card-door:/, "")
     if (!cleanSessionId.startsWith("cs_")) {
       return { success: false, error: "Invalid door card session ID" }
@@ -2052,11 +2052,12 @@ export async function verifyAndFulfillDoorCardSale(
       ? (await db.select().from(bands).where(eq(bands.id, event.bandId)).limit(1))[0] || null
       : null
 
-    const isCreator = isEventOwner(event, band, viewer.userId)
-    const isAssigned = await isAssignedEventScanner(event.id, viewer.userId)
-    if (!isCreator && !viewer.isAdmin && !isAssigned) {
-      return { success: false, error: "Unauthorized" }
-    }
+    const isDoorStaff = Boolean(
+      viewer &&
+        (isEventOwner(event, band, viewer.userId) ||
+          viewer.isAdmin ||
+          (await isAssignedEventScanner(event.id, viewer.userId)))
+    )
 
     if (session.payment_status !== "paid") {
       return {
@@ -2138,7 +2139,7 @@ export async function verifyAndFulfillDoorCardSale(
           holderEmail: "card@door.starcast.online",
           status: "checked_in" as const,
           checkedInAt: new Date(),
-          checkedInByUserId: viewer.userId,
+          checkedInByUserId: viewer?.userId || existingOrder.buyerUserId || null,
         })
       }
 
@@ -2232,9 +2233,15 @@ export async function verifyAndFulfillDoorCardSale(
       paid: true,
       alreadyFulfilled: txOutcome.alreadyFulfilled,
       orderId: existingOrder.id,
+      eventId: event.id,
+      eventTitle: event.title,
+      venueName: event.venueName,
+      organizerName: band?.name || event.organizerName || "StarCast Event",
       quantity: existingOrder.quantity,
       totalCents: existingOrder.totalCents,
       guestName: existingOrder.buyerName || "Door Card Guest",
+      firstToken: txOutcome.instances[0]?.qrToken || null,
+      isDoorStaff,
       tickets: txOutcome.instances,
     }
   } catch (err: any) {
