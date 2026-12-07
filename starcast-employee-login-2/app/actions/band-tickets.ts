@@ -3091,7 +3091,7 @@ export async function adminReviewTicketEvent(eventId: string, approve: boolean) 
   }
 }
 
-/** Admin: retrieve all events currently holding funds in escrow */
+/** Admin: retrieve all events currently holding funds in escrow with exact Stripe fee vs StarCast net cut breakdown */
 export async function adminListHeldEscrows() {
   try {
     await requireAdmin()
@@ -3113,33 +3113,112 @@ export async function adminListHeldEscrows() {
         .orderBy(asc(bandEvents.eventDate)),
       db
         .select({
+          id: bandTicketOrders.id,
           eventId: bandTicketOrders.eventId,
           totalCents: bandTicketOrders.totalCents,
           platformFeeCents: bandTicketOrders.platformFeeCents,
           quantity: bandTicketOrders.quantity,
           stripeSessionId: bandTicketOrders.stripeSessionId,
+          stripePaymentIntentId: bandTicketOrders.stripePaymentIntentId,
         })
         .from(bandTicketOrders)
         .where(eq(bandTicketOrders.status, "paid")),
     ])
 
-    const onlineStats = new Map<string, { grossCents: number; netCents: number; tickets: number }>()
-    for (const o of paidOnlineOrders) {
-      if (isNonOnlineOrder(o.stripeSessionId)) continue
-      const cur = onlineStats.get(o.eventId) || { grossCents: 0, netCents: 0, tickets: 0 }
-      const fee = o.platformFeeCents > 0 ? o.platformFeeCents : Math.round(o.totalCents * 0.1)
+    const onlineOnlyOrders = paidOnlineOrders.filter((o) => !isNonOnlineOrder(o.stripeSessionId))
+
+    // Fetch exact Stripe processing fees from balance_transactions (capped at 40 recent paid online orders to keep admin load fast)
+    const exactStripeFeeByOrderId = new Map<string, number>()
+    const ordersWithPi = onlineOnlyOrders.filter((o) => o.totalCents > 0 && o.stripePaymentIntentId).slice(0, 40)
+    await Promise.all(
+      ordersWithPi.map(async (o) => {
+        try {
+          const pi = await stripe.paymentIntents.retrieve(o.stripePaymentIntentId!, {
+            expand: ["latest_charge.balance_transaction"],
+          })
+          const latestCharge = pi.latest_charge as any
+          const bt = latestCharge && typeof latestCharge === "object" ? latestCharge.balance_transaction : null
+          if (bt && typeof bt === "object" && typeof bt.fee === "number") {
+            exactStripeFeeByOrderId.set(o.id, bt.fee)
+          }
+        } catch {
+          // Fallback to standard 2.9% + $0.30 estimate below
+        }
+      })
+    )
+
+    const onlineStats = new Map<
+      string,
+      {
+        grossCents: number
+        netCents: number
+        nominalFeePoolCents: number
+        stripeFeeCents: number
+        starcastNetCutCents: number
+        exactStripeCount: number
+        orderCount: number
+        tickets: number
+      }
+    >()
+
+    for (const o of onlineOnlyOrders) {
+      const cur = onlineStats.get(o.eventId) || {
+        grossCents: 0,
+        netCents: 0,
+        nominalFeePoolCents: 0,
+        stripeFeeCents: 0,
+        starcastNetCutCents: 0,
+        exactStripeCount: 0,
+        orderCount: 0,
+        tickets: 0,
+      }
+      const nominalFeePool = o.platformFeeCents > 0 ? o.platformFeeCents : Math.round(o.totalCents * 0.1)
+      const sellerNet = Math.max(0, o.totalCents - nominalFeePool)
+      const exactFee = exactStripeFeeByOrderId.get(o.id)
+      const stripeFee =
+        o.totalCents <= 0
+          ? 0
+          : exactFee !== undefined
+            ? exactFee
+            : Math.min(o.totalCents, Math.round(o.totalCents * 0.029) + 30)
+      const starcastCut = Math.max(0, nominalFeePool - stripeFee)
+
       cur.grossCents += o.totalCents
-      cur.netCents += Math.max(0, o.totalCents - fee)
+      cur.netCents += sellerNet
+      cur.nominalFeePoolCents += nominalFeePool
+      cur.stripeFeeCents += stripeFee
+      cur.starcastNetCutCents += starcastCut
+      if (exactFee !== undefined) cur.exactStripeCount += 1
+      if (o.totalCents > 0) cur.orderCount += 1
       cur.tickets += o.quantity
       onlineStats.set(o.eventId, cur)
     }
 
     return rows.map((r) => {
-      const stats = onlineStats.get(r.event.id) || { grossCents: 0, netCents: 0, tickets: 0 }
+      const stats = onlineStats.get(r.event.id) || {
+        grossCents: 0,
+        netCents: 0,
+        nominalFeePoolCents: 0,
+        stripeFeeCents: 0,
+        starcastNetCutCents: 0,
+        exactStripeCount: 0,
+        orderCount: 0,
+        tickets: 0,
+      }
+      // If escrow already settled, prefer the exact retained platformFeeCents recorded at release time when available
+      const resolvedStarcastCutCents =
+        r.event.escrowStatus === "released" && typeof r.event.platformFeeCents === "number" && r.event.platformFeeCents > 0
+          ? r.event.platformFeeCents
+          : stats.starcastNetCutCents
+
       return {
         ...r.event,
         onlineGrossCents: stats.grossCents,
         onlineNetCents: stats.netCents,
+        nominalFeePoolCents: stats.nominalFeePoolCents,
+        stripeFeeCents: stats.stripeFeeCents,
+        starcastNetCutCents: resolvedStarcastCutCents,
+        stripeFeeIsExact: stats.orderCount > 0 && stats.exactStripeCount === stats.orderCount,
         onlineTicketsSold: stats.tickets,
         bandName:
           r.band?.name ||

@@ -16,7 +16,9 @@ import {
   adminReviewTicketEvent,
   adminListHeldEscrows,
   releaseEscrowPayout,
+  releasePlatformFeeEscrow,
 } from "@/app/actions/band-tickets"
+import { AdminEscrowSplitChart } from "@/components/admin/escrow-split-chart"
 import { StudioManager } from "@/components/studio/studio-manager"
 import { AdminAnalyticsDashboard } from "@/components/admin/admin-analytics-dashboard"
 import { UploadSongModal } from "@/components/music/upload-song-modal"
@@ -1154,6 +1156,9 @@ export default function AdminPage() {
               </div>
             )}
 
+            {/* 0A. StarCast Net Cut vs. Stripe Processing Fee Chart (10% Fee Pool Breakdown) */}
+            <AdminEscrowSplitChart events={heldEscrows} />
+
             {/* 0. Ticketed Events Approval Queue (Events must be approved before tickets go on sale) */}
             <Card className="bg-[#0c0c3f]/60 border-[#ffd166]/40">
               <CardHeader className="flex flex-row items-center justify-between">
@@ -1419,6 +1424,15 @@ export default function AdminPage() {
                         ev.escrowStatus === "refunded" || ev.status === "cancelled"
                       const onlineGross = typeof ev.onlineGrossCents === "number" ? ev.onlineGrossCents : 0
                       const onlineNet = typeof ev.onlineNetCents === "number" ? ev.onlineNetCents : 0
+                      const stripeFee = typeof ev.stripeFeeCents === "number" ? ev.stripeFeeCents : 0
+                      const starcastCut = typeof ev.starcastNetCutCents === "number" ? ev.starcastNetCutCents : 0
+                      const stripePct = onlineGross > 0 ? ((stripeFee / onlineGross) * 100).toFixed(1) : "0.0"
+                      const starcastPct = onlineGross > 0 ? ((starcastCut / onlineGross) * 100).toFixed(1) : "0.0"
+                      const canDisburseStarcastCut =
+                        isReleased &&
+                        ev.platformEscrowStatus === "held" &&
+                        typeof ev.platformFeeCents === "number" &&
+                        ev.platformFeeCents > 0
 
                       return (
                         <div key={ev.id} className="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1448,9 +1462,20 @@ export default function AdminPage() {
                             </p>
 
                             <p className="text-xs text-[#20efe0] font-mono mt-1">
-                              Inventory: {ev.totalInventory - ev.remainingInventory} / {ev.totalInventory} claimed • Online Stripe Escrow: $
-                              {(onlineGross / 100).toFixed(2)} gross (${(onlineNet / 100).toFixed(2)} seller net)
+                              Inventory: {ev.totalInventory - ev.remainingInventory} / {ev.totalInventory} claimed • Online Gross: $
+                              {(onlineGross / 100).toFixed(2)} • Seller (90%): ${(onlineNet / 100).toFixed(2)}
                             </p>
+
+                            {onlineGross > 0 && (
+                              <p className="text-xs font-mono mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                <span className="text-rose-400">
+                                  Stripe Fee: ${(stripeFee / 100).toFixed(2)} ({stripePct}%)
+                                </span>
+                                <span className="text-[#ffd166] font-bold">
+                                  StarCast Net Cut: ${(starcastCut / 100).toFixed(2)} ({starcastPct}%)
+                                </span>
+                              </p>
+                            )}
 
                             <p className="text-[11px] text-[#9a9fc4] mt-0.5">
                               Escrow Release Time (24h after event end):{" "}
@@ -1468,7 +1493,29 @@ export default function AdminPage() {
                             </p>
                           </div>
 
-                          <div className="shrink-0">
+                          <div className="shrink-0 flex flex-wrap items-center gap-2">
+                            {canDisburseStarcastCut && (
+                              <Button
+                                onClick={async () => {
+                                  setEscrowBusy(`fee-${ev.id}`)
+                                  const res = await releasePlatformFeeEscrow(ev.id)
+                                  if (res.success) {
+                                    setEscrowFeedback(res.message || "StarCast cut settled!")
+                                    fetchTicketing()
+                                  } else {
+                                    alert(res.error || "Failed to settle StarCast cut")
+                                  }
+                                  setEscrowBusy(null)
+                                }}
+                                disabled={escrowBusy === `fee-${ev.id}`}
+                                size="sm"
+                                className="bg-[#ffd166] hover:bg-[#f5c242] text-[#05051f] font-bold"
+                              >
+                                {escrowBusy === `fee-${ev.id}`
+                                  ? "Settling..."
+                                  : `Settle StarCast Cut ($${((ev.platformFeeCents || 0) / 100).toFixed(2)})`}
+                              </Button>
+                            )}
                             {!isReleased && !isRefundedOrCancelled && onlineNet > 0 && (
                               <Button
                                 onClick={async () => {
