@@ -58,7 +58,7 @@ export default function ReturnPolicyPage() {
             Store <span className="text-[#ffd166]">Return &amp; Refund</span> Policy
           </h1>
           <p className="text-sm text-[#9a9fc4]">
-            Last updated: December 6, 2026 &middot; StarCast Live Media LLC &middot; Topeka, Kansas
+            Last updated: December 7, 2026 &middot; StarCast Live Media LLC &middot; Topeka, Kansas
           </p>
         </header>
 

@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
             StarCast Media <span className="text-[#ea6f2a]">Privacy Policy</span>
           </h1>
           <p className="text-sm text-[#9a9fc4]">
-            Effective Date: January 1, 2026 &middot; Last Revised: December 6, 2026 &middot; StarCast Live Media LLC
+            Effective Date: January 1, 2026 &middot; Last Revised: December 7, 2026 &middot; StarCast Live Media LLC
           </p>
         </header>
 
@@ -108,7 +108,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Artist &amp; Music Data:</strong> Band titles, artist names, album art, audio master files, lyrics, producer credits, and <strong>Acoustic Fingerprints</strong> (SHA-256 master hashes and spectral perceptual fingerprints generated for copyright prior-art protection).
               </li>
               <li>
-                <strong>Event Ticketing, Guest Checkout, Payouts &amp; Financial Information:</strong> Buyers may purchase online event tickets or complete walk-up Door Card payments without creating a StarCast account; we collect only the name and email needed to deliver QR passes, receipts, and cancellation notices. All card payments are processed directly through <strong>Stripe</strong>—StarCast never stores complete credit card numbers, bank account numbers, routing numbers, or Social Security numbers on our servers. When ticket sellers, bands, or production crew members connect payout accounts via <strong>Stripe Connect</strong>, all financial tokenization and KYC verification are managed by Stripe. StarCast stores only payout transaction reference IDs, transfer timestamps, 10% online platform fee breakdowns, and separate Online / In-Person Card / Door Cash logs to render accounting ledgers and tax CSV exports in <strong>Ticket Seller Central</strong>. To protect attendee privacy, assigned door-only scanners view masked attendee emails and cannot access unused physical pre-sale QR tokens or seller gross totals.
+                <strong>Event Ticketing, Guest Checkout, Payouts &amp; Financial Information:</strong> Buyers may purchase online event tickets or complete walk-up Door Card payments without creating a StarCast account; a valid email address is required solely to deliver QR passes, multi-pass order links, receipts, and cancellation notices. All card payments are processed directly through <strong>Stripe</strong>—StarCast never stores complete credit card numbers, bank account numbers, routing numbers, or Social Security numbers on our servers. When ticket sellers, bands, or production crew members connect payout accounts via <strong>Stripe Connect</strong>, all financial tokenization and KYC verification are managed by Stripe. StarCast stores only payout transaction reference IDs, transfer timestamps, 10% all-in online fee breakdowns (actual Stripe processing fee vs. StarCast net remainder), and separate Online / In-Person Card / Door Cash logs to render accounting ledgers and tax CSV exports in <strong>Ticket Seller Central</strong>. To protect attendee privacy, assigned door-only scanners view masked attendee emails and cannot access unused physical pre-sale QR tokens or seller gross totals.
               </li>
               <li>
                 <strong>Merchandise Orders:</strong> Online merch transactions at <code>/merch</code> are executed via the <strong>Shopify Storefront API</strong> (<code>starcastsupply.myshopify.com</code>). Shopify securely handles payment processing, billing, and fulfillment addresses.
