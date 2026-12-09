@@ -1,4 +1,18 @@
 {
+  "hosting": {
+    "public": "coming-soon",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
   "apphosting": {
     "backendId": "starcast-backend",
     "rootDir": "starcast-employee-login-2",
