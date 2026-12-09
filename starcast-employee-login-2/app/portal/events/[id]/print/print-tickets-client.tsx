@@ -60,6 +60,7 @@ export function PrintTicketsClient({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [onlyValidPresale, setOnlyValidPresale] = useState(true)
+  const [printStyle, setPrintStyle] = useState<"topcity" | "inksaver">("topcity")
   const [orderFilter, setOrderFilter] = useState<string | null>(initialOrderId)
   const [sourceTab, setSourceTab] = useState<"all" | "physical_presale" | "door_cash" | "door_card">(() => {
     if (
@@ -88,13 +89,13 @@ export function PrintTicketsClient({
 
   const visibleTickets = isApprovedEvent
     ? tickets.filter((t) => {
-        if (orderFilter && t.orderId !== orderFilter) return false
-        if (sourceTab !== "all" && t.source !== sourceTab) return false
-        if (onlyValidPresale && t.source === "physical_presale" && t.status !== "valid") {
-          return false
-        }
-        return true
-      })
+      if (orderFilter && t.orderId !== orderFilter) return false
+      if (sourceTab !== "all" && t.source !== sourceTab) return false
+      if (onlyValidPresale && t.source === "physical_presale" && t.status !== "valid") {
+        return false
+      }
+      return true
+    })
     : []
 
   async function handleMintBatch(e: React.FormEvent) {
@@ -166,15 +167,39 @@ export function PrintTicketsClient({
                 </span>
               </p>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-[#cbd0f2] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyValidPresale}
-                onChange={(e) => setOnlyValidPresale(e.target.checked)}
-                className="rounded border-[#20205a]"
-              />
-              Hide already-scanned pre-sale tickets
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex rounded-xl bg-[#05052d] border border-[#20205a] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setPrintStyle("topcity")}
+                  className={`px-3 py-1 rounded-lg font-bold transition-colors ${printStyle === "topcity"
+                      ? "bg-[#2de2e6] text-[#080912]"
+                      : "text-[#9a9fc4] hover:text-white"
+                    }`}
+                >
+                  Top City Color Theme
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintStyle("inksaver")}
+                  className={`px-3 py-1 rounded-lg font-bold transition-colors ${printStyle === "inksaver"
+                      ? "bg-white text-black"
+                      : "text-[#9a9fc4] hover:text-white"
+                    }`}
+                >
+                  Ink-Saver B&amp;W
+                </button>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs text-[#cbd0f2] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyValidPresale}
+                  onChange={(e) => setOnlyValidPresale(e.target.checked)}
+                  className="rounded border-[#20205a]"
+                />
+                Hide already-scanned pre-sale tickets
+              </label>
+            </div>
           </div>
 
           {/* Filter Tabs: Physical Pre-Sale vs In-Person Door Cash vs In-Person Card */}
@@ -195,11 +220,10 @@ export function PrintTicketsClient({
                     setSourceTab(tab.id)
                     setOrderFilter(null)
                   }}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-                    sourceTab === tab.id && !orderFilter
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${sourceTab === tab.id && !orderFilter
                       ? "bg-[#ea6f2a] text-white"
                       : "text-[#9a9fc4] hover:text-white"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -287,90 +311,186 @@ export function PrintTicketsClient({
         </div>
       </div>
 
-      {/* Printable Sheet (Screen Preview + Clean Black & White Print Output) */}
+      {/* Printable Sheet (Top City Tickets Theme or Ink-Saver B&W) */}
       <div className="max-w-5xl mx-auto px-4 pb-12 print:max-w-none print:p-0">
         {visibleTickets.length === 0 ? (
           <div className="print:hidden rounded-3xl border border-dashed border-[#20205a] bg-[#0c0c3f]/40 p-12 text-center text-sm text-[#9a9fc4]">
-            No physical pre-sale tickets generated yet. Enter a quantity above and click{" "}
-            <strong className="text-white">Generate Printable Batch</strong> to create cut-out QR tickets.
+            No printable tickets match your current filter. Generate a physical pre-sale batch above or record an in-person door sale.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
-            {visibleTickets.map((t) => (
-              <div
-                key={t.id}
-                className="break-inside-avoid rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black p-4 flex items-center justify-between gap-3 shadow-md print:border-black print:shadow-none print:rounded-none"
-              >
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 border-b border-gray-300 pb-1.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/top-city-tickets-horizontal.webp"
-                      alt="Top City Tickets"
-                      className="h-6 w-auto object-contain"
+            {visibleTickets.map((t) => {
+              const isTopCity = printStyle === "topcity"
+              return (
+                <div
+                  key={t.id}
+                  style={
+                    isTopCity
+                      ? {
+                        backgroundColor: "#080912",
+                        backgroundImage:
+                          "radial-gradient(circle at 12% 18%, rgba(232,67,213,0.22) 0, rgba(232,67,213,0.22) 2px, transparent 3px), radial-gradient(circle at 26% 78%, rgba(45,226,230,0.26) 0, rgba(45,226,230,0.26) 2.5px, transparent 3.5px), radial-gradient(circle at 64% 16%, rgba(235,208,103,0.24) 0, rgba(235,208,103,0.24) 2px, transparent 3px), radial-gradient(circle at 78% 82%, rgba(232,67,213,0.20) 0, rgba(232,67,213,0.20) 2px, transparent 3px), radial-gradient(circle at 46% 52%, rgba(45,226,230,0.14) 0, rgba(45,226,230,0.14) 1.5px, transparent 2.5px), linear-gradient(135deg, #070811 0%, #101128 55%, #090814 100%)",
+                        WebkitPrintColorAdjust: "exact",
+                        printColorAdjust: "exact",
+                      }
+                      : undefined
+                  }
+                  className={
+                    isTopCity
+                      ? "topcity-ticket relative break-inside-avoid rounded-2xl border-2 border-[#2de2e6] text-white p-4 pt-5 flex items-stretch justify-between gap-3 shadow-[0_0_24px_rgba(45,226,230,0.18)] overflow-hidden print:shadow-none"
+                      : "break-inside-avoid rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black p-4 flex items-center justify-between gap-3 shadow-md print:border-black print:shadow-none print:rounded-none"
+                  }
+                >
+                  {/* Top Neon Gradient Accent Strip (Top City Theme) */}
+                  {isTopCity && (
+                    <div
+                      style={{
+                        background: "linear-gradient(90deg, #2de2e6 0%, #e843d5 50%, #ebd067 100%)",
+                        WebkitPrintColorAdjust: "exact",
+                        printColorAdjust: "exact",
+                      }}
+                      className="absolute top-0 left-0 right-0 h-1.5"
                     />
-                    <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 border border-black rounded">
-                      #{t.ticketNumber}
-                    </span>
+                  )}
+
+                  {/* Decorative Ticket-Stub Notches (matching the Top City Tickets logo cutout) */}
+                  {isTopCity && (
+                    <>
+                      <div className="pointer-events-none absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#05051f] print:bg-white border-r-2 border-[#2de2e6]" />
+                      <div className="pointer-events-none absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#05051f] print:bg-white border-l-2 border-[#2de2e6]" />
+                    </>
+                  )}
+
+                  <div className="flex-1 min-w-0 flex flex-col justify-between space-y-1.5 pl-1">
+                    <div
+                      className={`flex items-center justify-between gap-2 pb-1.5 border-b ${isTopCity ? "border-[#2de2e6]/30" : "border-gray-300"
+                        }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/top-city-tickets-horizontal.webp"
+                        alt="Top City Tickets"
+                        className="h-7 w-auto object-contain"
+                      />
+                      <span
+                        className={
+                          isTopCity
+                            ? "text-[11px] font-mono font-black uppercase px-2 py-0.5 rounded-md border border-[#e843d5] bg-[#e843d5]/20 text-[#ff7af0]"
+                            : "text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 border border-black rounded"
+                        }
+                      >
+                        #{t.ticketNumber}
+                      </span>
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <p
+                        className={`text-[10px] font-extrabold uppercase tracking-wider truncate ${isTopCity ? "text-[#e843d5]" : "text-gray-600"
+                          }`}
+                      >
+                        {organizerName}
+                      </p>
+                      <h2
+                        className={`text-base font-black leading-tight line-clamp-2 ${isTopCity ? "text-[#ebd067]" : "text-black"
+                          }`}
+                      >
+                        {event.title}
+                      </h2>
+                    </div>
+
+                    <div
+                      className={`text-[11px] space-y-0.5 pt-0.5 ${isTopCity ? "text-[#e2e8ff]" : "text-gray-800"
+                        }`}
+                    >
+                      <p className="font-bold">
+                        {formattedDate} &bull; Show {event.startTime || "8:00 PM"}
+                      </p>
+                      <p className={`truncate ${isTopCity ? "text-[#a6b1d8]" : ""}`}>
+                        {event.venueName}
+                        {event.venueAddress ? ` — ${event.venueAddress}` : ""}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`flex items-center justify-between gap-2 pt-1.5 border-t text-[11px] ${isTopCity ? "border-[#2de2e6]/25" : "border-gray-200"
+                        }`}
+                    >
+                      <span
+                        className={`font-black font-mono ${isTopCity ? "text-[#ebd067]" : "text-black"
+                          }`}
+                      >
+                        {t.ticketTier === "vip"
+                          ? `★ VIP TABLE ($${((event.vipPriceCents || 0) / 100).toFixed(2)})`
+                          : t.unitPriceCents > 0
+                            ? `$${(t.unitPriceCents / 100).toFixed(2)}`
+                            : "FREE PASS"}
+                      </span>
+                      <span
+                        className={`text-[10px] truncate ${isTopCity ? "text-[#2de2e6] font-semibold" : "text-gray-600"
+                          }`}
+                      >
+                        {t.ticketTier === "vip"
+                          ? "Bar & Food Service"
+                          : `${event.ageRestriction || "All Ages"} • ${t.holderName}`}
+                      </span>
+                    </div>
                   </div>
 
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-600 truncate">
-                    {organizerName}
-                  </p>
-                  <h2 className="text-base font-black leading-tight text-black line-clamp-2">
-                    {event.title}
-                  </h2>
-
-                  <div className="text-[11px] text-gray-800 space-y-0.5 pt-0.5">
-                    <p className="font-bold">
-                      {formattedDate} &bull; Show {event.startTime || "8:00 PM"}
-                    </p>
-                    <p className="truncate">
-                      {event.venueName}
-                      {event.venueAddress ? ` — ${event.venueAddress}` : ""}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-200 text-[11px]">
-                    <span className="font-black">
-                      {t.ticketTier === "vip"
-                        ? `★ VIP TABLE ($${((event.vipPriceCents || 0) / 100).toFixed(2)})`
-                        : t.unitPriceCents > 0
-                        ? `$${(t.unitPriceCents / 100).toFixed(2)}`
-                        : "FREE PASS"}
+                  {/* Right Tear-Off QR Stub */}
+                  <div
+                    className={`shrink-0 pl-3 pr-1 border-l-2 border-dashed flex flex-col items-center justify-center text-center ${isTopCity ? "border-[#2de2e6]/65" : "border-gray-400"
+                      }`}
+                  >
+                    <div
+                      className={
+                        isTopCity
+                          ? "p-1.5 rounded-xl bg-white border-2 border-[#2de2e6] shadow-[0_0_12px_rgba(45,226,230,0.3)]"
+                          : ""
+                      }
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={t.qrDataUrl}
+                        alt={`Ticket #${t.ticketNumber} QR`}
+                        className="w-24 h-24 object-contain"
+                      />
+                    </div>
+                    <span
+                      className={`text-[9px] font-mono mt-1.5 font-bold ${isTopCity ? "text-[#ebd067]" : "text-gray-600"
+                        }`}
+                    >
+                      {t.qrToken.slice(0, 8).toUpperCase()}
                     </span>
-                    <span className="text-[10px] text-gray-600 truncate">
-                      {t.ticketTier === "vip"
-                        ? "Bar & Food Service"
-                        : `${event.ageRestriction || "All Ages"} • ${t.holderName}`}
+                    <span
+                      className={`text-[8px] font-extrabold uppercase tracking-wider ${isTopCity ? "text-[#2de2e6]" : "text-gray-700"
+                        }`}
+                    >
+                      {t.source === "door_card"
+                        ? "In-Person Card • Paid"
+                        : t.source === "door_cash"
+                          ? "Door Cash • Paid"
+                          : "Scan at Door"}
                     </span>
                   </div>
                 </div>
-
-                {/* Right QR Stub */}
-                <div className="shrink-0 pl-3 border-l-2 border-dashed border-gray-400 flex flex-col items-center justify-center text-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={t.qrDataUrl}
-                    alt={`Ticket #${t.ticketNumber} QR`}
-                    className="w-24 h-24 object-contain"
-                  />
-                  <span className="text-[9px] font-mono text-gray-600 mt-1">
-                    {t.qrToken.slice(0, 8).toUpperCase()}
-                  </span>
-                  <span className="text-[8px] font-bold uppercase tracking-wider text-gray-700">
-                    {t.source === "door_card"
-                      ? "In-Person Card • Paid"
-                      : t.source === "door_cash"
-                        ? "Door Cash • Paid"
-                        : "Scan at Door"}
-                  </span>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
+
+      {/* Preserve Top City Tickets colors when printing */}
+      <style jsx global>{`
+        @media print {
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          body {
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }

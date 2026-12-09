@@ -256,62 +256,79 @@ export function TicketClient({
         </div>
 
         {/* ========================================================================= */}
-        {/* TICKET CONTAINER (Screen & Print Optimized) */}
+        {/* TICKET CONTAINER (Top City Tickets Neon Cyan / Magenta / Gold Theme)      */}
         {/* ========================================================================= */}
         <div
           id="printable-ticket"
-          className="w-full max-w-2xl rounded-2xl overflow-hidden border border-[#20205a] bg-[#0c0c3f]/80 shadow-2xl backdrop-blur-md transition-all print:border-2 print:border-black print:bg-white print:text-black print:shadow-none print:max-w-none print:rounded-none"
+          style={{
+            backgroundColor: "#080912",
+            backgroundImage:
+              "radial-gradient(circle at 12% 18%, rgba(232,67,213,0.22) 0, rgba(232,67,213,0.22) 2.5px, transparent 4px), radial-gradient(circle at 86% 24%, rgba(45,226,230,0.24) 0, rgba(45,226,230,0.24) 2.5px, transparent 4px), radial-gradient(circle at 24% 84%, rgba(235,208,103,0.22) 0, rgba(235,208,103,0.22) 2px, transparent 3.5px), radial-gradient(circle at 74% 82%, rgba(232,67,213,0.20) 0, rgba(232,67,213,0.20) 2px, transparent 3.5px), linear-gradient(135deg, #070811 0%, #101128 55%, #090814 100%)",
+            WebkitPrintColorAdjust: "exact",
+            printColorAdjust: "exact",
+          }}
+          className="relative w-full max-w-2xl rounded-2xl overflow-hidden border-2 border-[#2de2e6] shadow-[0_0_32px_rgba(45,226,230,0.2)] transition-all print:max-w-none print:shadow-none"
         >
+          {/* Top City Tickets Gradient Bar */}
+          <div
+            style={{
+              background: "linear-gradient(90deg, #2de2e6 0%, #e843d5 50%, #ebd067 100%)",
+              WebkitPrintColorAdjust: "exact",
+              printColorAdjust: "exact",
+            }}
+            className="h-2 w-full"
+          />
+
           {/* Top Cosmic Broadcast Header */}
-          <div className="relative bg-gradient-to-r from-[#05052d] via-[#10104e] to-[#05052d] border-b border-[#20205a] p-6 sm:p-8 text-center print:bg-white print:border-b-2 print:border-black print:p-4">
+          <div className="relative bg-gradient-to-r from-[#080912]/90 via-[#121330]/85 to-[#080912]/90 border-b border-[#2de2e6]/35 p-6 sm:p-8 text-center print:p-5">
             <div className="flex items-center justify-between gap-4 mb-3">
               <div className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/top-city-tickets-horizontal.webp"
                   alt="Top City Tickets"
-                  className="h-9 sm:h-10 w-auto object-contain"
+                  className="h-10 sm:h-11 w-auto object-contain"
                 />
               </div>
 
               {isValid && (
-                <Badge className="bg-[#22b573]/20 text-[#22b573] border border-[#22b573]/40 print:bg-transparent print:border-black print:text-black font-mono">
+                <Badge className="bg-[#2de2e6]/15 text-[#2de2e6] border border-[#2de2e6]/60 font-mono font-bold">
                   ★ OFFICIAL TICKET
                 </Badge>
               )}
               {isCheckedIn && (
-                <Badge className="bg-blue-500/20 text-blue-400 border border-blue-500/40 print:text-black">
+                <Badge className="bg-[#e843d5]/20 text-[#ff7af0] border border-[#e843d5]/60 font-mono font-bold">
                   ✓ CHECKED IN
                 </Badge>
               )}
               {isCancelledOrRefunded && (
-                <Badge className="bg-red-500/20 text-red-400 border border-red-500/40 print:text-black font-mono">
+                <Badge className="bg-red-500/20 text-red-400 border border-red-500/40 font-mono">
                   ✕ VOID / REFUNDED
                 </Badge>
               )}
               {isPendingEvent && !isCancelledOrRefunded && (
-                <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 print:text-black font-mono">
+                <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
                   ⏳ PENDING APPROVAL
                 </Badge>
               )}
             </div>
 
-            <p className="text-xs uppercase tracking-wider text-[#9a9fc4] print:text-gray-600 font-semibold mb-1">
+            <p className="text-xs uppercase tracking-wider text-[#e843d5] font-extrabold mb-1">
               {band.name} Presents
             </p>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#f5f7ff] print:text-black mb-2">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[#ebd067] mb-2">
               {event.title}
             </h1>
 
             {event.ageRestriction && (
-              <span className="inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-[#20205a]/60 text-[#20efe0] font-medium print:bg-gray-100 print:text-black print:border print:border-gray-400">
+              <span className="inline-block text-[11px] px-3 py-0.5 rounded-full bg-[#2de2e6]/15 text-[#2de2e6] border border-[#2de2e6]/45 font-bold">
                 {event.ageRestriction}
               </span>
             )}
 
             {ticket.ticketTier === "vip" && (
-              <div className="mt-4 mx-auto max-w-md rounded-xl border border-[#ffd166] bg-[#ffd166]/15 px-4 py-2 text-center print:border-2 print:border-black print:bg-gray-100">
-                <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#ffd166] print:text-black">
+              <div className="mt-4 mx-auto max-w-md rounded-xl border border-[#ebd067] bg-[#ebd067]/15 px-4 py-2 text-center">
+                <p className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#ebd067]">
                   ★ VIP TABLE PASS &bull;{" "}
                   {[
                     event.vipTableBarService !== false ? "TABLE BAR SERVICE" : "",
@@ -321,7 +338,7 @@ export function TicketClient({
                     .join(" & ") || "VIP HOSPITALITY"}
                 </p>
                 {event.vipPerksNote && (
-                  <p className="text-[11px] text-[#f5f7ff] print:text-black mt-0.5">
+                  <p className="text-[11px] text-[#f5f7ff] mt-0.5">
                     {event.vipPerksNote}
                   </p>
                 )}
@@ -333,55 +350,55 @@ export function TicketClient({
           <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-center print:p-6 print:grid-cols-3">
             {/* Left 2 Cols: Event & Attendee Details */}
             <div className="md:col-span-2 space-y-4 print:col-span-2">
-              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#20205a]/50 print:border-b print:border-gray-300">
+              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#2de2e6]/25">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#9a9fc4] print:text-gray-500 font-medium">
+                  <p className="text-[11px] uppercase tracking-wider text-[#2de2e6] font-bold">
                     Date
                   </p>
-                  <p className="text-sm sm:text-base font-semibold text-[#f5f7ff] print:text-black">
+                  <p className="text-sm sm:text-base font-bold text-[#f5f7ff]">
                     {formattedDate}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#9a9fc4] print:text-gray-500 font-medium">
+                  <p className="text-[11px] uppercase tracking-wider text-[#2de2e6] font-bold">
                     Showtime
                   </p>
-                  <p className="text-sm sm:text-base font-semibold text-[#f5f7ff] print:text-black">
+                  <p className="text-sm sm:text-base font-bold text-[#f5f7ff]">
                     {event.startTime || "8:00 PM"}
                     {event.doorsOpenTime ? ` (Doors: ${event.doorsOpenTime})` : ""}
                   </p>
                 </div>
               </div>
 
-              <div className="pb-4 border-b border-[#20205a]/50 print:border-b print:border-gray-300">
-                <p className="text-[11px] uppercase tracking-wider text-[#9a9fc4] print:text-gray-500 font-medium">
-                  Venue & Location
+              <div className="pb-4 border-b border-[#2de2e6]/25">
+                <p className="text-[11px] uppercase tracking-wider text-[#e843d5] font-bold">
+                  Venue &amp; Location
                 </p>
-                <p className="text-base font-bold text-[#f5f7ff] print:text-black">{event.venueName}</p>
+                <p className="text-base font-bold text-[#f5f7ff]">{event.venueName}</p>
                 {event.venueAddress && (
-                  <p className="text-xs text-[#9a9fc4] print:text-gray-600">{event.venueAddress}</p>
+                  <p className="text-xs text-[#a6b1d8]">{event.venueAddress}</p>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#9a9fc4] print:text-gray-500 font-medium">
+                  <p className="text-[11px] uppercase tracking-wider text-[#2de2e6] font-bold">
                     Ticket Holder
                   </p>
-                  <p className="text-sm font-semibold text-[#f5f7ff] print:text-black truncate">
+                  <p className="text-sm font-bold text-[#f5f7ff] truncate">
                     {ticket.holderName}
                   </p>
-                  <p className="text-xs text-[#9a9fc4] print:text-gray-500 truncate">{ticket.holderEmail}</p>
+                  <p className="text-xs text-[#a6b1d8] truncate">{ticket.holderEmail}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#9a9fc4] print:text-gray-500 font-medium">
+                  <p className="text-[11px] uppercase tracking-wider text-[#e843d5] font-bold">
                     Ticket Number
                   </p>
-                  <p className="text-sm font-mono font-bold text-[#ea6f2a] print:text-black">
+                  <p className="text-sm font-mono font-black text-[#ebd067]">
                     #{String(ticket.ticketNumber).padStart(3, "0")}
                     {ticket.ticketTier === "vip" ? " • VIP" : ` / ${event.totalInventory}`}
                   </p>
-                  <p className="text-xs text-[#9a9fc4] print:text-gray-500">
+                  <p className="text-xs text-[#a6b1d8]">
                     {resolvedUnitPriceCents > 0
                       ? `$${(resolvedUnitPriceCents / 100).toFixed(2)} Paid`
                       : "Free Admission"}
@@ -391,7 +408,7 @@ export function TicketClient({
             </div>
 
             {/* Right 1 Col: Scannable QR Code */}
-            <div className={`flex flex-col items-center justify-center p-4 rounded-xl bg-white text-black border-2 border-[#20efe0]/40 print:border-2 print:border-black print:p-2 ${isCancelledOrRefunded ? "opacity-35 grayscale" : ""}`}>
+            <div className={`flex flex-col items-center justify-center p-4 rounded-xl bg-white text-black border-2 border-[#2de2e6] shadow-[0_0_16px_rgba(45,226,230,0.25)] print:p-2.5 ${isCancelledOrRefunded ? "opacity-35 grayscale" : ""}`}>
               {isCancelledOrRefunded ? (
                 <div className="w-40 h-40 flex flex-col items-center justify-center font-mono text-xs text-red-700 border-2 border-dashed border-red-500 p-3 text-center font-bold">
                   <AlertCircle className="w-7 h-7 mb-1.5 text-red-600" />
@@ -418,26 +435,26 @@ export function TicketClient({
           </div>
 
           {/* Scissor / Cut Line Divider (Print Only) */}
-          <div className="hidden print:flex items-center gap-2 px-6 py-2 text-gray-400 text-[10px] border-t-2 border-dashed border-gray-400">
+          <div className="hidden print:flex items-center gap-2 px-6 py-2 text-[#2de2e6] text-[10px] border-t-2 border-dashed border-[#2de2e6]/60">
             <Scissors className="w-3 h-3" />
-            <span>Tear / Cut along dashed line for physical door stub</span>
+            <span>Cut along dashed line for physical door stub</span>
           </div>
 
           {/* Ticket Footer & Security Terms */}
-          <div className="bg-[#05052d]/90 border-t border-[#20205a] p-4 sm:p-6 text-xs text-[#9a9fc4] flex flex-col sm:flex-row items-center justify-between gap-3 print:bg-white print:border-t-2 print:border-black print:text-black print:p-4">
+          <div className="bg-[#060711]/95 border-t border-[#2de2e6]/30 p-4 sm:p-6 text-xs text-[#a6b1d8] flex flex-col sm:flex-row items-center justify-between gap-3 print:p-4">
             <div className="space-y-1 text-center sm:text-left">
-              <p className="font-semibold text-[#f5f7ff] print:text-black">
-                StarCast Media Verified Event Ticket
+              <p className="font-bold text-[#ebd067]">
+                Top City Tickets &bull; Powered by StarCast Media
               </p>
-              <p className="text-[11px] text-[#9a9fc4] print:text-gray-600">
-                Present QR code or physical printout for admission. Non-transferable without band approval.
+              <p className="text-[11px] text-[#a6b1d8]">
+                Present QR code or physical printout for admission. Non-transferable without organizer approval.
               </p>
             </div>
             <div className="text-center sm:text-right shrink-0">
-              <span className="font-mono text-[10px] text-[#20efe0] print:text-black block">
+              <span className="font-mono text-[10px] text-[#2de2e6] block">
                 ID: {ticket.id.slice(0, 8)}
               </span>
-              <span className="text-[10px] text-[#9a9fc4] print:text-gray-500">
+              <span className="text-[10px] text-[#a6b1d8]">
                 Issued: {new Date(ticket.createdAt).toLocaleDateString()}
               </span>
             </div>
@@ -487,12 +504,15 @@ export function TicketClient({
           </div>
         )}
 
-        {/* Print Stylesheet Overrides */}
+        {/* Print Stylesheet Overrides — preserve Top City Tickets full-color theme */}
         <style jsx global>{`
           @media print {
+            * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
             body {
               background: #ffffff !important;
-              color: #000000 !important;
             }
             .public-shell,
             main {
@@ -501,8 +521,8 @@ export function TicketClient({
               background: #ffffff !important;
             }
             #printable-ticket {
-              margin: 20px auto !important;
-              border: 2px solid #000000 !important;
+              margin: 16px auto !important;
+              border: 2px solid #2de2e6 !important;
               box-shadow: none !important;
             }
           }
