@@ -513,6 +513,7 @@ export const bandEvents = pgTable("band_events", {
   ageRestriction: text("age_restriction").default("All Ages"), // "All Ages" | "18+" | "21+"
   flyerUrl: text("flyer_url"),
   recurrenceFrequency: text("recurrence_frequency"), // null/'one_time' | 'weekly' | 'monthly' | 'yearly'
+  recurrenceSeriesId: uuid("recurrence_series_id"), // links all occurrences of a repeating event so flex tickets work any week
   customLinks: jsonb("custom_links").$type<Array<{ title: string; url: string }>>().default([]),
   // draft | active | sold_out | past | cancelled
   status: text("status").notNull().default("active"),
@@ -540,6 +541,7 @@ export const bandTicketOrders = pgTable("band_ticket_orders", {
   buyerEmail: text("buyer_email").notNull(),
   buyerName: text("buyer_name").notNull(),
   ticketTier: text("ticket_tier").notNull().default("general"), // "general" | "vip"
+  selectedOccurrenceDate: timestamp("selected_occurrence_date", { withTimezone: true }),
   quantity: integer("quantity").notNull().default(1),
   unitPriceCents: integer("unit_price_cents").notNull().default(0),
   totalCents: integer("total_cents").notNull().default(0),
@@ -563,6 +565,8 @@ export const bandTicketInstances = pgTable("band_ticket_instances", {
   bandId: uuid("band_id").references(() => bands.id, { onDelete: "cascade" }),
   ticketNumber: integer("ticket_number").notNull(), // e.g. 1 of 20
   ticketTier: text("ticket_tier").notNull().default("general"), // "general" | "vip"
+  intendedEventDate: timestamp("intended_event_date", { withTimezone: true }),
+  redeemedEventId: uuid("redeemed_event_id"),
   qrToken: text("qr_token").notNull().unique(), // Secure UUID token for verification & QR code
   holderName: text("holder_name").notNull(),
   holderEmail: text("holder_email").notNull(),

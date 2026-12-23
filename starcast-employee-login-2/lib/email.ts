@@ -173,6 +173,7 @@ export interface TicketEmailPayload {
   startTime?: string | null
   totalCents: number
   ticketTier?: "general" | "vip"
+  recurrenceFrequency?: string | null
   vipTableBarService?: boolean
   vipFoodService?: boolean
   vipPerksNote?: string | null
@@ -242,6 +243,16 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload): 
   const priceDisplay =
     payload.totalCents > 0 ? `$${(payload.totalCents / 100).toFixed(2)}` : "Free Pass"
   const isVip = payload.ticketTier === "vip"
+  const isRecurringFlex =
+    payload.recurrenceFrequency === "weekly" ||
+    payload.recurrenceFrequency === "monthly" ||
+    payload.recurrenceFrequency === "yearly"
+  const flexPeriod =
+    payload.recurrenceFrequency === "monthly"
+      ? "month"
+      : payload.recurrenceFrequency === "yearly"
+        ? "year"
+        : "week"
   const vipServices: string[] = []
   if (payload.vipTableBarService !== false) vipServices.push("Table Bar Service")
   if (payload.vipFoodService !== false) vipServices.push("Food Service")
@@ -263,6 +274,14 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload): 
         ? `<div style="padding:14px 16px;border-radius:8px;background:#241a05;border:1px solid #ffd166;margin-bottom:16px;">
             <p style="margin:0 0 4px 0;color:#ffd166;font-weight:bold;font-size:13px;letter-spacing:1px;text-transform:uppercase;">★ VIP Table Pass Included</p>
             <p style="margin:0;font-size:13px;color:${BRAND_CREAM};">Includes <strong>${vipServices.join(" &amp; ") || "VIP Hospitality"}</strong>${safePerks ? ` &mdash; ${safePerks}` : ""}.</p>
+          </div>`
+        : ""
+    }
+    ${
+      isRecurringFlex
+        ? `<div style="padding:12px 16px;border-radius:8px;background:#071b26;border:1px solid #2de2e6;margin-bottom:16px;">
+            <p style="margin:0 0 4px 0;color:#2de2e6;font-weight:bold;font-size:12px;letter-spacing:1px;text-transform:uppercase;">&#8635; Any-${flexPeriod} Flex Pass</p>
+            <p style="margin:0;font-size:13px;color:${BRAND_CREAM};">Selected for <strong>${formattedDate}</strong> &mdash; if you miss this date, your unused QR ticket stays valid for the next ${flexPeriod} or any future show!</p>
           </div>`
         : ""
     }

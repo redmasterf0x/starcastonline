@@ -116,11 +116,14 @@ export async function rollForwardRecurringEvents(): Promise<number> {
             )
           )
 
+        const seriesId = fresh.recurrenceSeriesId || fresh.id
+
         if ((orderCount || 0) === 0) {
-          // No sales on this occurrence — safely roll the same event forward in place!
+          // No sales on this occurrence — safely roll the same event forward in place (auto-approved)!
           await tx
             .update(bandEvents)
             .set({
+              recurrenceSeriesId: seriesId,
               eventDate: nextStart,
               eventEndDate: nextEnd,
               escrowReleaseDate: nextEscrowRelease,
@@ -134,10 +137,12 @@ export async function rollForwardRecurringEvents(): Promise<number> {
         }
 
         // Had real ticket orders — archive this finished occurrence as 'past' (preserving
-        // buyers' tickets & 24h Stripe escrow payout) and spawn the next fresh occurrence!
+        // buyers' tickets & 24h Stripe escrow payout) and spawn the next auto-approved occurrence
+        // in the same recurrence series so unused flex tickets can be scanned any future week!
         await tx
           .update(bandEvents)
           .set({
+            recurrenceSeriesId: seriesId,
             status: "past",
             updatedAt: new Date(),
           })
@@ -170,6 +175,7 @@ export async function rollForwardRecurringEvents(): Promise<number> {
             ageRestriction: fresh.ageRestriction,
             flyerUrl: fresh.flyerUrl,
             recurrenceFrequency: fresh.recurrenceFrequency,
+            recurrenceSeriesId: seriesId,
             customLinks: fresh.customLinks,
             status: "active",
             escrowStatus: "held",

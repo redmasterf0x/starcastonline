@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { bandEvents, bands } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { getViewerPermissions } from "@/lib/permissions"
 import { isAssignedEventScanner } from "@/app/actions/band-tickets"
 import { rollForwardRecurringEvents } from "@/lib/recurring-events"
@@ -138,6 +138,25 @@ export default async function PublicEventPage({
 
   if (!row) {
     notFound()
+  }
+
+  // If someone visits an archived/past link for a repeating event, redirect seamlessly to the current active week!
+  if (row.event.status === "past" && row.event.recurrenceSeriesId) {
+    const [currentOccurrence] = await db
+      .select({ id: bandEvents.id })
+      .from(bandEvents)
+      .where(
+        and(
+          eq(bandEvents.recurrenceSeriesId, row.event.recurrenceSeriesId),
+          sql`${bandEvents.status} IN ('active', 'sold_out')`
+        )
+      )
+      .orderBy(desc(bandEvents.eventDate))
+      .limit(1)
+
+    if (currentOccurrence && currentOccurrence.id !== row.event.id) {
+      redirect(`/events/${currentOccurrence.id}`)
+    }
   }
 
   const viewer = await getViewerPermissions().catch(() => null)

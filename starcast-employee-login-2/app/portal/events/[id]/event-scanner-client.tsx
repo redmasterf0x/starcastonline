@@ -168,6 +168,8 @@ export function EventScannerClient({
     holderName: string
     eventTitle: string
     ticketTier?: "general" | "vip"
+    isFlexRollover?: boolean
+    intendedEventDate?: string | Date | null
   } | null>(null)
 
   // Door Scanners management state
@@ -324,13 +326,17 @@ export function EventScannerClient({
           playScanSound(true)
           setScanResult({
             type: "valid",
-            message: `CHECKED IN: Ticket #${res.ticketNumber} (${res.holderName})`,
+            message: res.isFlexRollover
+              ? `CHECKED IN (FLEX PASS): Ticket #${res.ticketNumber} (${res.holderName})`
+              : `CHECKED IN: Ticket #${res.ticketNumber} (${res.holderName})`,
           })
           setScanPopup({
             ticketNumber: res.ticketNumber || 1,
             holderName: res.holderName || "Guest",
             eventTitle: res.eventTitle || event.title,
             ticketTier: res.ticketTier || "general",
+            isFlexRollover: Boolean(res.isFlexRollover),
+            intendedEventDate: res.intendedEventDate || null,
           })
           setManualInput("")
           await refreshData()
@@ -1305,6 +1311,18 @@ export function EventScannerClient({
                             ★ VIP TABLE
                           </Badge>
                         )}
+                        {inst.isFlexRollover && (
+                          <Badge className="bg-[#20efe0]/15 text-[#20efe0] border border-[#20efe0]/45 text-[10px] font-bold">
+                            Flex Rollover
+                            {inst.sourceEventDate
+                              ? ` • ${new Date(inst.sourceEventDate).toLocaleDateString("en-US", {
+                                  timeZone: "America/Chicago",
+                                  month: "short",
+                                  day: "numeric",
+                                })}`
+                              : ""}
+                          </Badge>
+                        )}
                         <Badge
                           variant="outline"
                           className={
@@ -1328,7 +1346,7 @@ export function EventScannerClient({
                         <Button
                           size="sm"
                           disabled={scanning}
-                          onClick={() => handleCheckIn(inst.qrToken)}
+                          onClick={() => handleCheckIn(inst.qrToken || inst.id)}
                           className="h-8 px-3 rounded-lg bg-[#20efe0]/20 hover:bg-[#20efe0]/30 text-[#20efe0] border border-[#20efe0]/40 text-xs font-bold"
                         >
                           Check In
@@ -1436,6 +1454,18 @@ export function EventScannerClient({
                   )}
                   <span className="block text-xs text-[#9a9fc4] mt-1">
                     Checked in for {scanPopup.eventTitle}
+                  {scanPopup.isFlexRollover && (
+                    <span className="block mt-1 text-xs font-semibold text-[#20efe0]">
+                      ✓ Any-Week Flex Pass Honored
+                      {scanPopup.intendedEventDate
+                        ? ` (Originally from ${new Date(scanPopup.intendedEventDate).toLocaleDateString("en-US", {
+                            timeZone: "America/Chicago",
+                            month: "short",
+                            day: "numeric",
+                          })})`
+                        : ""}
+                    </span>
+                  )}
                   </span>
                 </>
               ) : null}

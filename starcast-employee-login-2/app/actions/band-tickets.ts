@@ -99,6 +99,37 @@ function isEventOwner(
   )
 }
 
+function isSameRecurringSeries(
+  a: {
+    id: string
+    recurrenceSeriesId?: string | null
+    recurrenceFrequency?: string | null
+    title: string
+    ownerUserId?: string | null
+    bandId?: string | null
+  },
+  b: {
+    id: string
+    recurrenceSeriesId?: string | null
+    recurrenceFrequency?: string | null
+    title: string
+    ownerUserId?: string | null
+    bandId?: string | null
+  }
+): boolean {
+  if (a.id === b.id) return true
+  if (a.recurrenceSeriesId && b.recurrenceSeriesId && a.recurrenceSeriesId === b.recurrenceSeriesId) {
+    return true
+  }
+  const isRec = (f?: string | null) => f === "weekly" || f === "monthly" || f === "yearly"
+  if (!isRec(a.recurrenceFrequency) || !isRec(b.recurrenceFrequency)) return false
+  if (a.recurrenceFrequency !== b.recurrenceFrequency) return false
+  if (a.title.trim().toLowerCase() !== b.title.trim().toLowerCase()) return false
+  if (a.bandId && b.bandId && a.bandId === b.bandId) return true
+  if (a.ownerUserId && b.ownerUserId && a.ownerUserId === b.ownerUserId) return true
+  return false
+}
+
 /** Resolve the effective end timestamp of an event (defaults to 1 hour after start if omitted) */
 function resolveEventEndDate(startDate: Date, rawEndDate?: string | Date | null): Date {
   if (rawEndDate) {
@@ -529,9 +560,15 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
         ageRestriction: input.ageRestriction || "All Ages",
         flyerUrl: input.flyerUrl?.trim() || null,
         recurrenceFrequency,
+        recurrenceSeriesId: recurrenceFrequency ? crypto.randomUUID() : null,
         customLinks: cleanLinks,
-        // All newly created ticketed events require explicit Admin approval before tickets open for purchase
-        status: "pending_approval",
+        // Admin-created repeating events go live immediately; non-admin events require one-time initial Admin approval,
+        // after which every weekly/monthly/yearly rollover is automatically approved.
+        status: viewer.isAdmin && recurrenceFrequency
+          ? allPoolsExhausted
+            ? "sold_out"
+            : "active"
+          : "pending_approval",
         escrowStatus: "held",
         escrowReleaseDate,
         stripeProductId,
@@ -824,6 +861,12 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
               ? input.recurrenceFrequency
               : null
             : event.recurrenceFrequency,
+        recurrenceSeriesId:
+          input.recurrenceFrequency !== undefined
+            ? ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency)
+              ? event.recurrenceSeriesId || event.id
+              : null
+            : event.recurrenceSeriesId,
         customLinks:
           input.customLinks !== undefined ? sanitizeEventLinks(input.customLinks) : event.customLinks,
         status:
@@ -1474,11 +1517,59 @@ export async function getEventScannerData(eventId: string) {
       // Non-fatal reconciliation
     }
 
-    const rawInstances = await db
+    const currentInstances = await db
       .select()
       .from(bandTicketInstances)
       .where(eq(bandTicketInstances.eventId, eventId))
       .orderBy(asc(bandTicketInstances.ticketNumber))
+
+    // For repeating events, also include unused ('valid') flex tickets from other weeks in the same
+    // series (plus any flex tickets already redeemed at THIS week's door) so door staff can look up
+    // or check in rollover guests by name as well as by QR scan.
+    let flexRolloverInstances: Array<typeof bandTicketInstances.$inferSelect & { isFlexRollover?: boolean; sourceEventDate?: Date | null }> = []
+    if (event.recurrenceSeriesId) {
+      const siblingEvents = await db
+        .select({ id: bandEvents.id, eventDate: bandEvents.eventDate })
+        .from(bandEvents)
+        .where(
+          and(
+            eq(bandEvents.recurrenceSeriesId, event.recurrenceSeriesId),
+            sql`${bandEvents.id} != ${eventId}`
+          )
+        )
+      if (siblingEvents.length > 0) {
+        const siblingIds = siblingEvents.map((s) => s.id)
+        const siblingDateMap = new Map(siblingEvents.map((s) => [s.id, s.eventDate]))
+        const siblingTickets = await db
+          .select()
+          .from(bandTicketInstances)
+          .where(
+            and(
+              inArray(bandTicketInstances.eventId, siblingIds),
+              or(
+                eq(bandTicketInstances.status, "valid"),
+                eq(bandTicketInstances.redeemedEventId, eventId)
+              )
+            )
+          )
+          .orderBy(desc(bandTicketInstances.createdAt))
+
+        flexRolloverInstances = siblingTickets.map((t) => ({
+          ...t,
+          isFlexRollover: true,
+          sourceEventDate: t.intendedEventDate || siblingDateMap.get(t.eventId) || null,
+        }))
+      }
+    }
+
+    const rawInstances = [
+      ...currentInstances.map((t) => ({
+        ...t,
+        isFlexRollover: false,
+        sourceEventDate: t.intendedEventDate || event.eventDate,
+      })),
+      ...flexRolloverInstances,
+    ]
 
     // Security: Door-only helpers never receive raw QR tokens or unmasked attendee emails
     const instances = isScannerOnly
@@ -1618,20 +1709,48 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
       return { success: false, error: "Invalid ticket QR code / token" }
     }
 
+    let isFlexRollover = false
+    let scannerEvent: typeof bandEvents.$inferSelect | null = null
     if (eventId && ticket.instance.eventId !== eventId) {
-      return { success: false, error: "Ticket is for a different event!" }
+      const [foundScannerEvent] = await db
+        .select()
+        .from(bandEvents)
+        .where(eq(bandEvents.id, eventId))
+        .limit(1)
+      if (!foundScannerEvent || !isSameRecurringSeries(foundScannerEvent, ticket.event)) {
+        return { success: false, error: "Ticket is for a different event!" }
+      }
+      scannerEvent = foundScannerEvent
+      isFlexRollover = true
     }
 
-    const isAssigned = await isAssignedEventScanner(ticket.event.id, viewer.userId)
-    if (!isEventOwner(ticket.event, ticket.band, viewer.userId) && !viewer.isAdmin && !isAssigned) {
+    const targetEvent = scannerEvent || ticket.event
+    const targetBand =
+      scannerEvent && scannerEvent.bandId && scannerEvent.bandId !== ticket.band?.id
+        ? (await db.select().from(bands).where(eq(bands.id, scannerEvent.bandId)).limit(1))[0] || null
+        : ticket.band
+
+    const isAssigned =
+      (await isAssignedEventScanner(targetEvent.id, viewer.userId)) ||
+      (isFlexRollover ? await isAssignedEventScanner(ticket.event.id, viewer.userId) : false)
+    if (
+      !isEventOwner(targetEvent, targetBand, viewer.userId) &&
+      !isEventOwner(ticket.event, ticket.band, viewer.userId) &&
+      !viewer.isAdmin &&
+      !isAssigned
+    ) {
       return { success: false, error: "Unauthorized to check in tickets for this event" }
     }
 
-    if (ticket.event.status === "pending_approval" || ticket.event.status === "cancelled") {
+    if (
+      targetEvent.status === "pending_approval" ||
+      targetEvent.status === "cancelled" ||
+      ticket.event.status === "cancelled"
+    ) {
       return {
         success: false,
         error:
-          ticket.event.status === "pending_approval"
+          targetEvent.status === "pending_approval"
             ? "This event is still awaiting StarCast Admin approval and cannot check in tickets yet."
             : "This event has been cancelled and tickets are no longer valid.",
       }
@@ -1663,6 +1782,7 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
         status: "checked_in",
         checkedInAt: new Date(),
         checkedInByUserId: viewer.userId,
+        redeemedEventId: targetEvent.id,
         updatedAt: new Date(),
       })
       .where(and(eq(bandTicketInstances.id, ticket.instance.id), eq(bandTicketInstances.status, "valid")))
@@ -1686,17 +1806,22 @@ export async function checkInTicket(tokenOrId: string, eventId?: string) {
     }
 
     revalidatePath("/portal")
-    revalidatePath(`/portal/events/${ticket.event.id}`)
+    revalidatePath(`/portal/events/${targetEvent.id}`)
+    if (isFlexRollover && ticket.event.id !== targetEvent.id) {
+      revalidatePath(`/portal/events/${ticket.event.id}`)
+    }
     return {
       success: true,
       ticket: updated,
       holderName: ticket.instance.holderName,
       ticketNumber: ticket.instance.ticketNumber,
       ticketTier: (ticket.instance.ticketTier || "general") as "general" | "vip",
-      vipTableBarService: ticket.event.vipTableBarService,
-      vipFoodService: ticket.event.vipFoodService,
-      vipPerksNote: ticket.event.vipPerksNote,
-      eventTitle: ticket.event.title,
+      vipTableBarService: targetEvent.vipTableBarService,
+      vipFoodService: targetEvent.vipFoodService,
+      vipPerksNote: targetEvent.vipPerksNote,
+      eventTitle: targetEvent.title,
+      isFlexRollover,
+      intendedEventDate: ticket.instance.intendedEventDate || ticket.event.eventDate,
     }
   } catch (err: any) {
     console.error("checkInTicket error:", err)
@@ -3062,10 +3187,16 @@ export async function adminReviewTicketEvent(eventId: string, approve: boolean) 
       event.remainingInventory <= 0 && (!event.vipEnabled || event.vipRemainingInventory <= 0)
     const nextStatus = approve ? (allExhausted ? "sold_out" : "active") : "rejected"
 
+    const isRecurring =
+      event.recurrenceFrequency === "weekly" ||
+      event.recurrenceFrequency === "monthly" ||
+      event.recurrenceFrequency === "yearly"
+
     const [updated] = await db
       .update(bandEvents)
       .set({
         status: nextStatus,
+        recurrenceSeriesId: isRecurring ? event.recurrenceSeriesId || event.id : event.recurrenceSeriesId,
         updatedAt: new Date(),
       })
       .where(eq(bandEvents.id, eventId))

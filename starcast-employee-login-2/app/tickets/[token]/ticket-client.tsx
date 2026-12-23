@@ -31,6 +31,7 @@ interface TicketClientProps {
     id: string
     ticketNumber: number
     ticketTier?: string
+    intendedEventDate?: Date | string | null
     qrToken: string
     holderName: string
     holderEmail: string
@@ -62,6 +63,7 @@ interface TicketClientProps {
     vipPerksNote?: string | null
     ageRestriction: string | null
     flyerUrl: string | null
+    recurrenceFrequency?: string | null
     status: string
   }
   band: {
@@ -98,7 +100,17 @@ export function TicketClient({
   const { data: session } = authClient.useSession()
   const [copied, setCopied] = useState(false)
 
-  const eventDate = new Date(event.eventDate)
+  const eventDate = new Date(ticket.intendedEventDate || event.eventDate)
+  const isRecurringFlex =
+    event.recurrenceFrequency === "weekly" ||
+    event.recurrenceFrequency === "monthly" ||
+    event.recurrenceFrequency === "yearly"
+  const flexPeriodLabel =
+    event.recurrenceFrequency === "monthly"
+      ? "month"
+      : event.recurrenceFrequency === "yearly"
+        ? "year"
+        : "week"
   const formattedDate = eventDate.toLocaleDateString("en-US", {
     timeZone: "America/Chicago",
     weekday: "long",
@@ -203,11 +215,10 @@ export function TicketClient({
                   <Link
                     key={sib.id}
                     href={`/tickets/${sib.qrToken}${isNewPurchase ? "?purchased=1" : ""}`}
-                    className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors ${
-                      isCurrent
+                    className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-colors ${isCurrent
                         ? "bg-[#ea6f2a] text-white shadow-sm"
                         : "bg-[#05052d] border border-[#20205a] text-[#dbe0fb] hover:border-[#20efe0]/60"
-                    }`}
+                      }`}
                   >
                     Pass {idx + 1} (#{sib.ticketNumber})
                   </Link>
@@ -320,11 +331,18 @@ export function TicketClient({
               {event.title}
             </h1>
 
-            {event.ageRestriction && (
-              <span className="inline-block text-[11px] px-3 py-0.5 rounded-full bg-[#2de2e6]/15 text-[#2de2e6] border border-[#2de2e6]/45 font-bold">
-                {event.ageRestriction}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {event.ageRestriction && (
+                <span className="inline-block text-[11px] px-3 py-0.5 rounded-full bg-[#2de2e6]/15 text-[#2de2e6] border border-[#2de2e6]/45 font-bold">
+                  {event.ageRestriction}
+                </span>
+              )}
+              {isRecurringFlex && (
+                <span className="inline-block text-[11px] px-3 py-0.5 rounded-full bg-[#e843d5]/20 text-[#ff8bf2] border border-[#e843d5]/60 font-extrabold uppercase tracking-wider">
+                  ↻ Flex Pass &bull; Valid Any {flexPeriodLabel}
+                </span>
+              )}
+            </div>
 
             {ticket.ticketTier === "vip" && (
               <div className="mt-4 mx-auto max-w-md rounded-xl border border-[#ebd067] bg-[#ebd067]/15 px-4 py-2 text-center">
@@ -353,11 +371,16 @@ export function TicketClient({
               <div className="grid grid-cols-2 gap-4 pb-4 border-b border-[#2de2e6]/25">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-[#2de2e6] font-bold">
-                    Date
+                    {isRecurringFlex ? "Selected Date (Flex)" : "Date"}
                   </p>
                   <p className="text-sm sm:text-base font-bold text-[#f5f7ff]">
                     {formattedDate}
                   </p>
+                  {isRecurringFlex && (
+                    <p className="text-[11px] text-[#2de2e6] mt-0.5 leading-snug">
+                      Miss it? Unused QR pass works any future {flexPeriodLabel}.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-[#2de2e6] font-bold">

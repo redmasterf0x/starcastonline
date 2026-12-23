@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { auth } from "@/lib/auth"
 import { sendTicketConfirmationEmail } from "@/lib/email"
+import { isRecurringFrequency, getRecurrencePeriodLabel } from "@/lib/recurring-dates"
 
 const baseUrl = (
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -23,6 +24,7 @@ export type BuyTicketInput = {
   buyerEmail: string
   buyerUserId?: string
   ticketTier?: "general" | "vip"
+  selectedOccurrenceDate?: string
 }
 
 export async function createTicketCheckoutSession(input: BuyTicketInput) {
@@ -95,6 +97,17 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
     const totalCents = unitPriceCents * quantity
     const platformFeeCents = totalCents > 0 ? Math.round(totalCents * 0.1) : 0
 
+    // For repeating events, buyers can pick any upcoming week/date (defaulting to the current week).
+    // Unused tickets remain valid for any future week of the same repeating event.
+    const isRecurringEvent = isRecurringFrequency(event.recurrenceFrequency)
+    let effectiveOccurrenceDate = new Date(event.eventDate)
+    if (isRecurringEvent && input.selectedOccurrenceDate) {
+      const parsed = new Date(input.selectedOccurrenceDate)
+      if (!isNaN(parsed.getTime()) && parsed.getTime() >= event.eventDate.getTime() - 24 * 60 * 60 * 1000) {
+        effectiveOccurrenceDate = parsed
+      }
+    }
+
     // FREE TICKET FLOW (atomic inventory decrement + advisory lock for sequential ticket numbers)
     if (totalCents === 0) {
       if (unitPriceCents !== 0) {
@@ -155,6 +168,7 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
             buyerEmail: cleanBuyerEmail,
             buyerName: cleanBuyerName,
             ticketTier: tier,
+            selectedOccurrenceDate: effectiveOccurrenceDate,
             quantity,
             unitPriceCents: 0,
             totalCents: 0,
@@ -172,6 +186,7 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
             bandId: band?.id || null,
             ticketNumber: baseNum + i + 1,
             ticketTier: tier,
+            intendedEventDate: effectiveOccurrenceDate,
             qrToken: crypto.randomUUID(),
             holderName: cleanBuyerName,
             holderEmail: cleanBuyerEmail,
@@ -194,11 +209,12 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
         eventTitle: event.title,
         venueName: event.venueName,
         venueAddress: event.venueAddress,
-        eventDate: event.eventDate,
+        eventDate: effectiveOccurrenceDate,
         doorsOpenTime: event.doorsOpenTime,
         startTime: event.startTime,
         totalCents: 0,
         ticketTier: tier,
+        recurrenceFrequency: event.recurrenceFrequency,
         vipTableBarService: event.vipTableBarService,
         vipFoodService: event.vipFoodService,
         vipPerksNote: event.vipPerksNote,
@@ -235,6 +251,7 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
         buyerEmail: cleanBuyerEmail,
         buyerName: cleanBuyerName,
         ticketTier: tier,
+        selectedOccurrenceDate: effectiveOccurrenceDate,
         quantity,
         unitPriceCents,
         totalCents,
@@ -276,13 +293,13 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
                 tier === "vip"
                   ? `★ VIP Table Pass: ${organizerLabel} - ${event.title}`
                   : `Ticket: ${organizerLabel} - ${event.title}`,
-              description: `${event.venueName} • ${new Date(event.eventDate).toLocaleDateString("en-US", {
+              description: `${event.venueName} • ${effectiveOccurrenceDate.toLocaleDateString("en-US", {
                 timeZone: "America/Chicago",
                 weekday: "short",
                 month: "short",
                 day: "numeric",
                 year: "numeric",
-              })} at ${event.startTime || "8:00 PM"}${vipPerksSummary}`,
+              })} at ${event.startTime || "8:00 PM"}${isRecurringEvent ? ` • Flex Pass (Valid Any ${getRecurrencePeriodLabel(event.recurrenceFrequency as any).replace(/^./, (c) => c.toUpperCase())})` : ""}${vipPerksSummary}`,
               images: resolvedFlyerUrl,
             },
           },
@@ -294,6 +311,7 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
         event_id: event.id,
         band_id: band?.id || "",
         ticket_tier: tier,
+        selected_occurrence_date: effectiveOccurrenceDate.toISOString(),
         quantity: String(quantity),
         buyer_name: cleanBuyerName,
         buyer_email: cleanBuyerEmail,
@@ -458,6 +476,7 @@ export async function verifyAndFulfillTicketOrder(
 
       const instancesToInsert = []
       const baseNum = existingIssued || 0
+      const resolvedIntendedDate = claimedOrder.selectedOccurrenceDate || currentEvent.eventDate
       for (let i = 0; i < claimedOrder.quantity; i++) {
         instancesToInsert.push({
           orderId: claimedOrder.id,
@@ -465,6 +484,7 @@ export async function verifyAndFulfillTicketOrder(
           bandId: claimedOrder.bandId,
           ticketNumber: baseNum + i + 1,
           ticketTier: tier,
+          intendedEventDate: resolvedIntendedDate,
           qrToken: crypto.randomUUID(),
           holderName: claimedOrder.buyerName,
           holderEmail: claimedOrder.buyerEmail,
@@ -518,11 +538,12 @@ export async function verifyAndFulfillTicketOrder(
         eventTitle: txOutcome.event.title,
         venueName: txOutcome.event.venueName,
         venueAddress: txOutcome.event.venueAddress,
-        eventDate: txOutcome.event.eventDate,
+        eventDate: existingOrder.selectedOccurrenceDate || txOutcome.event.eventDate,
         doorsOpenTime: txOutcome.event.doorsOpenTime,
         startTime: txOutcome.event.startTime,
         totalCents: existingOrder.totalCents,
         ticketTier: tier,
+        recurrenceFrequency: txOutcome.event.recurrenceFrequency,
         vipTableBarService: txOutcome.event.vipTableBarService,
         vipFoodService: txOutcome.event.vipFoodService,
         vipPerksNote: txOutcome.event.vipPerksNote,

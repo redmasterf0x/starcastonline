@@ -11,6 +11,11 @@ import {
   type EventCustomLink,
 } from "@/app/actions/band-tickets"
 import { EventLocationMap } from "@/components/tickets/event-location-map"
+import {
+  isRecurringFrequency,
+  getUpcomingOccurrences,
+  getRecurrencePeriodLabel,
+} from "@/lib/recurring-dates"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -83,6 +88,9 @@ export function EventBuyClient({
       : "general"
   )
   const [quantity, setQuantity] = useState(1)
+  const [selectedOccurrenceIso, setSelectedOccurrenceIso] = useState<string>(() =>
+    initialEvent.eventDate ? new Date(initialEvent.eventDate).toISOString() : ""
+  )
   const [buyerName, setBuyerName] = useState("")
   const [buyerEmail, setBuyerEmail] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -123,6 +131,9 @@ export function EventBuyClient({
 
   useEffect(() => {
     setEvent(initialEvent)
+    if (initialEvent.eventDate) {
+      setSelectedOccurrenceIso(new Date(initialEvent.eventDate).toISOString())
+    }
   }, [initialEvent])
 
   useEffect(() => {
@@ -151,6 +162,11 @@ export function EventBuyClient({
     : new Date(event.eventDate).getTime() + 60 * 60 * 1000
   const isEnded = Date.now() > eventEndMs
   const isInactive = isEnded || (event.status !== "active" && event.status !== "sold_out")
+  const isRecurring = isRecurringFrequency(event.recurrenceFrequency)
+  const upcomingOccurrences = isRecurring
+    ? getUpcomingOccurrences(event.eventDate, event.recurrenceFrequency)
+    : []
+  const periodLabel = isRecurring ? getRecurrencePeriodLabel(event.recurrenceFrequency) : "week"
   const maxQty = Math.min(10, Math.max(1, activeRemaining || 1))
   const totalCents = activeUnitPriceCents * quantity
 
@@ -259,6 +275,7 @@ export function EventBuyClient({
         buyerName: buyerName.trim(),
         buyerEmail: buyerEmail.trim(),
         buyerUserId: session?.user?.id,
+        selectedOccurrenceDate: isRecurring && selectedOccurrenceIso ? selectedOccurrenceIso : undefined,
       })
 
       if (!res.success) {
@@ -707,6 +724,47 @@ export function EventBuyClient({
                 {error && (
                   <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs">
                     {error}
+                  </div>
+                )}
+
+                {isRecurring && upcomingOccurrences.length > 0 && (
+                  <div className="space-y-2 rounded-2xl border border-[#20efe0]/35 bg-[#05052d]/85 p-3.5">
+                    <div>
+                      <Label
+                        htmlFor="occurrence-date"
+                        className="text-xs font-bold text-[#20efe0] flex items-center gap-1.5"
+                      >
+                        <Repeat className="w-3.5 h-3.5" />
+                        Select {periodLabel === "week" ? "Week" : periodLabel === "month" ? "Month" : "Date"} to Attend
+                      </Label>
+                      <select
+                        id="occurrence-date"
+                        value={selectedOccurrenceIso}
+                        onChange={(e) => setSelectedOccurrenceIso(e.target.value)}
+                        className="mt-1.5 w-full h-10 rounded-xl border border-[#20efe0]/40 bg-[#0c0c3f] px-3 text-sm font-semibold text-[#f5f7ff]"
+                      >
+                        {upcomingOccurrences.map((occ, idx) => {
+                          const labelDate = occ.toLocaleDateString("en-US", {
+                            timeZone: "America/Chicago",
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })
+                          return (
+                            <option key={occ.toISOString()} value={occ.toISOString()}>
+                              {idx === 0
+                                ? `This ${periodLabel === "week" ? "Week" : periodLabel === "month" ? "Month" : "Show"} — ${labelDate} (Default)`
+                                : labelDate}
+                            </option>
+                          )
+                        })}
+                      </select>
+                    </div>
+                    <p className="text-[11px] text-[#cbd0f2] leading-relaxed">
+                      <strong className="text-[#ffd166]">Any-{periodLabel} Flex Pass:</strong> Defaults to this{" "}
+                      {periodLabel}, or pick any upcoming date. If you miss it, your unused QR ticket automatically works for the next {periodLabel} or whenever you make it!
+                    </p>
                   </div>
                 )}
 
