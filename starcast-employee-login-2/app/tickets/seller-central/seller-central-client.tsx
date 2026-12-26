@@ -16,6 +16,7 @@ import {
   type SellerStripeStatus,
 } from "@/app/actions/seller-stripe-connect"
 import { SellerSalesChart } from "./sales-chart"
+import { SellerOnboardingSlideshow } from "@/components/tickets/seller-onboarding-slideshow"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -151,6 +152,7 @@ export function SellerCentralClient({
 
   // Unapproved Seller Application Form state
   const [localAppStatus, setLocalAppStatus] = useState(sellerApplicationStatus)
+  const [introOpen, setIntroOpen] = useState(!isApprovedSeller && sellerApplicationStatus !== "applied")
   const [applyOrgName, setApplyOrgName] = useState(defaultOrganizerName)
   const [applyNotes, setApplyNotes] = useState(sellerApplicationNotes)
   const [submittingApp, setSubmittingApp] = useState(false)
@@ -503,6 +505,12 @@ export function SellerCentralClient({
 
     return (
       <div className="public-shell min-h-[calc(100vh-5rem)] px-4 py-10 sm:py-14 flex items-center justify-center">
+        <SellerOnboardingSlideshow
+          open={introOpen}
+          onOpenChange={setIntroOpen}
+          continueLabel="Continue to Application"
+          onContinueToApply={() => setIntroOpen(false)}
+        />
         <div className="max-w-xl w-full rounded-3xl border border-[#20205a] bg-[#0c0c3f]/95 p-6 sm:p-8 space-y-6 shadow-2xl">
           <div className="space-y-3 text-center">
             <div className="w-14 h-14 rounded-2xl bg-[#ffd166]/15 border border-[#ffd166]/40 flex items-center justify-center mx-auto text-[#ffd166]">
@@ -519,6 +527,19 @@ export function SellerCentralClient({
                 ? "Your Ticket Seller Central application has been sent to StarCast Admin. Once approved, you'll link your Stripe payout account right here and start creating event tickets."
                 : "Sell QR event tickets directly on StarCast Online — no band page required. Once approved, link your Stripe account for automatic 24-hour post-event payouts."}
             </p>
+            {!isPending && (
+              <div className="pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIntroOpen(true)}
+                  className="border-[#20efe0]/40 bg-[#05052d]/85 text-[#20efe0] hover:bg-[#20efe0]/15 rounded-xl h-8 px-3.5 text-xs font-bold"
+                >
+                  See Fee Comparison &amp; How It Works &rarr;
+                </Button>
+              </div>
+            )}
           </div>
 
           {applySuccessMsg && (
@@ -1606,28 +1627,30 @@ export function SellerCentralClient({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="sc-repeat" className="text-xs text-[#9a9fc4] flex items-center gap-1.5">
-                  <Repeat className="w-3.5 h-3.5 text-[#20efe0]" /> Repeat Schedule
-                </Label>
-                <select
-                  id="sc-repeat"
-                  value={form.recurrenceFrequency}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      recurrenceFrequency: e.target.value as "one_time" | "weekly" | "monthly" | "yearly",
-                    })
-                  }
-                  className="mt-1 w-full h-9 rounded-md border border-[#20205a] bg-[#05052d] px-3 text-sm text-[#f5f7ff]"
-                >
-                  <option value="one_time">One-time event (Default)</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </select>
-              </div>
+            <div className={`grid grid-cols-1 ${isAdmin ? "sm:grid-cols-2" : ""} gap-3`}>
+              {isAdmin && (
+                <div>
+                  <Label htmlFor="sc-repeat" className="text-xs text-[#9a9fc4] flex items-center gap-1.5">
+                    <Repeat className="w-3.5 h-3.5 text-[#20efe0]" /> Repeat Schedule (Admin Only &bull; Auto-Approved)
+                  </Label>
+                  <select
+                    id="sc-repeat"
+                    value={form.recurrenceFrequency}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        recurrenceFrequency: e.target.value as "one_time" | "weekly" | "monthly" | "yearly",
+                      })
+                    }
+                    className="mt-1 w-full h-9 rounded-md border border-[#20205a] bg-[#05052d] px-3 text-sm text-[#f5f7ff]"
+                  >
+                    <option value="one_time">One-time event (Default)</option>
+                    <option value="weekly">Weekly (Auto-Approved)</option>
+                    <option value="monthly">Monthly (Auto-Approved)</option>
+                    <option value="yearly">Yearly (Auto-Approved)</option>
+                  </select>
+                </div>
+              )}
 
               <div>
                 <Label className="text-xs text-[#9a9fc4] flex items-center gap-1.5">

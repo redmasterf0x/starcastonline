@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { applyForUserTicketing } from "@/app/actions/band-tickets"
+import { SellerOnboardingSlideshow } from "@/components/tickets/seller-onboarding-slideshow"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -36,6 +37,7 @@ export function ApplyTicketingControl({
 }: ApplyTicketingControlProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const [slideshowOpen, setSlideshowOpen] = useState(false)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState(applicationStatus)
   const [organizerName, setOrganizerName] = useState(defaultOrganizerName)
@@ -67,15 +69,25 @@ export function ApplyTicketingControl({
 
   if (!isSignedIn) {
     return (
-      <Button
-        asChild
-        variant="outline"
-        className="border-[#20efe0]/40 bg-[#05052d]/80 text-[#f5f7ff] hover:bg-[#20205a]/70 rounded-xl h-10 px-4 text-xs font-semibold"
-      >
-        <Link href={`/login?redirect=${encodeURIComponent("/tickets?apply=1")}`}>
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setSlideshowOpen(true)}
+          className="border-[#20efe0]/40 bg-[#05052d]/80 text-[#f5f7ff] hover:bg-[#20205a]/70 rounded-xl h-10 px-4 text-xs font-semibold"
+        >
           Apply for Ticketing Rights &rarr;
-        </Link>
-      </Button>
+        </Button>
+
+        <SellerOnboardingSlideshow
+          open={slideshowOpen}
+          onOpenChange={setSlideshowOpen}
+          continueLabel="Sign In & Apply"
+          onContinueToApply={() => {
+            router.push(`/login?redirect=${encodeURIComponent("/tickets?apply=1")}`)
+          }}
+        />
+      </>
     )
   }
 
@@ -116,7 +128,11 @@ export function ApplyTicketingControl({
         variant="outline"
         onClick={() => {
           setError("")
-          setOpen(true)
+          if (isPending) {
+            setOpen(true)
+          } else {
+            setSlideshowOpen(true)
+          }
         }}
         className={
           isPending
@@ -133,6 +149,13 @@ export function ApplyTicketingControl({
           <>Apply for Ticketing Rights &rarr;</>
         )}
       </Button>
+
+      <SellerOnboardingSlideshow
+        open={slideshowOpen}
+        onOpenChange={setSlideshowOpen}
+        continueLabel="Continue to Application"
+        onContinueToApply={() => setOpen(true)}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[95vw] max-w-lg border-[#20205a] bg-[#0c0c3f] text-[#f5f7ff] shadow-2xl p-6 sm:p-7">

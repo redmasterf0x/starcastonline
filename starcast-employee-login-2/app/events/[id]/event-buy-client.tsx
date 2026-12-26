@@ -1110,32 +1110,34 @@ export function EventBuyClient({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="pg-edit-repeat" className="text-xs text-[#9a9fc4] flex items-center gap-1.5">
-                  <Repeat className="w-3.5 h-3.5 text-[#20efe0]" /> Repeat Schedule
-                </Label>
-                <select
-                  id="pg-edit-repeat"
-                  value={editForm.recurrenceFrequency}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      recurrenceFrequency: e.target.value as
-                        | "one_time"
-                        | "weekly"
-                        | "monthly"
-                        | "yearly",
-                    })
-                  }
-                  className="mt-1 w-full h-9 rounded-md border border-[#20205a] bg-[#05052d] px-3 text-sm text-[#f5f7ff]"
-                >
-                  <option value="one_time">One-time event (Default)</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </select>
-              </div>
+            <div className={`grid grid-cols-1 ${isAdmin ? "sm:grid-cols-2" : ""} gap-3`}>
+              {isAdmin && (
+                <div>
+                  <Label htmlFor="pg-edit-repeat" className="text-xs text-[#9a9fc4] flex items-center gap-1.5">
+                    <Repeat className="w-3.5 h-3.5 text-[#20efe0]" /> Repeat Schedule (Admin Only &bull; Auto-Approved)
+                  </Label>
+                  <select
+                    id="pg-edit-repeat"
+                    value={editForm.recurrenceFrequency}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        recurrenceFrequency: e.target.value as
+                          | "one_time"
+                          | "weekly"
+                          | "monthly"
+                          | "yearly",
+                      })
+                    }
+                    className="mt-1 w-full h-9 rounded-md border border-[#20205a] bg-[#05052d] px-3 text-sm text-[#f5f7ff]"
+                  >
+                    <option value="one_time">One-time event (Default)</option>
+                    <option value="weekly">Weekly (Auto-Approved)</option>
+                    <option value="monthly">Monthly (Auto-Approved)</option>
+                    <option value="yearly">Yearly (Auto-Approved)</option>
+                  </select>
+                </div>
+              )}
 
               <div>
                 <Label className="text-xs text-[#9a9fc4] flex items-center gap-1.5">

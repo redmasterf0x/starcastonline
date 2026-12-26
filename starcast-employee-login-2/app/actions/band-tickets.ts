@@ -495,8 +495,11 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
       }
     }
 
+    // Repeatable events are Admin-only and automatically approved
     const recurrenceFrequency =
-      input.recurrenceFrequency && ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency)
+      viewer.isAdmin &&
+      input.recurrenceFrequency &&
+      ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency)
         ? input.recurrenceFrequency
         : null
 
@@ -856,13 +859,13 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
         ageRestriction: input.ageRestriction !== undefined ? input.ageRestriction : event.ageRestriction,
         flyerUrl: input.flyerUrl !== undefined ? (input.flyerUrl?.trim() || null) : event.flyerUrl,
         recurrenceFrequency:
-          input.recurrenceFrequency !== undefined
+          viewer.isAdmin && input.recurrenceFrequency !== undefined
             ? ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency)
               ? input.recurrenceFrequency
               : null
             : event.recurrenceFrequency,
         recurrenceSeriesId:
-          input.recurrenceFrequency !== undefined
+          viewer.isAdmin && input.recurrenceFrequency !== undefined
             ? ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency)
               ? event.recurrenceSeriesId || event.id
               : null
@@ -872,11 +875,18 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
         status:
           viewer.isAdmin && input.status
             ? input.status
-            : !viewer.isAdmin && event.status === "rejected"
-              ? "pending_approval"
-              : event.status === "sold_out" && (remainingInventory > 0 || (vipEnabled && vipRemainingInventory > 0))
+            : viewer.isAdmin &&
+                input.recurrenceFrequency !== undefined &&
+                ["weekly", "monthly", "yearly"].includes(input.recurrenceFrequency) &&
+                event.status === "pending_approval"
+              ? remainingInventory > 0 || (vipEnabled && vipRemainingInventory > 0)
                 ? "active"
-                : event.status,
+                : "sold_out"
+              : !viewer.isAdmin && event.status === "rejected"
+                ? "pending_approval"
+                : event.status === "sold_out" && (remainingInventory > 0 || (vipEnabled && vipRemainingInventory > 0))
+                  ? "active"
+                  : event.status,
         escrowReleaseDate,
         updatedAt: new Date(),
       })
@@ -1644,6 +1654,7 @@ export async function getEventScannerData(eventId: string) {
       instances,
       canEdit,
       canManageScanners,
+      isAdmin: viewer.isAdmin,
       isScannerOnly,
       scanners,
       cashSales: isScannerOnly

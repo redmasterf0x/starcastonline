@@ -32,6 +32,7 @@ export default async function SellerEventPage({
       initialInstances={res.instances || []}
       canEdit={Boolean(res.canEdit)}
       canManageScanners={Boolean(res.canManageScanners)}
+      isAdmin={Boolean(res.isAdmin)}
       isScannerOnly={Boolean(res.isScannerOnly)}
       initialScanners={res.scanners || []}
       initialCashSales={
