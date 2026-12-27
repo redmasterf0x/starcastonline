@@ -8,8 +8,6 @@ import { sanitizeInboundEmailHtml } from "@/lib/html-sanitize"
 
 export const dynamic = "force-dynamic"
 
-const FALLBACK_SECRET = "whsec_v1wFaHhwWpBh5huIQY7j/nY9RebAQxX4"
-
 function stripHtml(html: string): string {
   return html
     .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
@@ -40,32 +38,28 @@ export async function POST(req: Request) {
     const svix_id = headers.get("svix-id") || headers.get("webhook-id")
     const svix_timestamp = headers.get("svix-timestamp") || headers.get("webhook-timestamp")
     const svix_signature = headers.get("svix-signature") || headers.get("webhook-signature")
-    const secret = process.env.RESEND_WEBHOOK_SECRET || FALLBACK_SECRET
+    const secret = process.env.RESEND_WEBHOOK_SECRET
+    if (!secret) {
+      console.error("[Webhook] RESEND_WEBHOOK_SECRET is not configured")
+      return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 })
+    }
 
     let payload: any = null
 
-    if (secret) {
-      if (!svix_id || !svix_timestamp || !svix_signature) {
-        return NextResponse.json({ error: "Missing webhook signature headers" }, { status: 401 })
-      }
-      try {
-        const wh = new Webhook(secret)
-        const verified = wh.verify(payloadString, {
-          "svix-id": svix_id,
-          "svix-timestamp": svix_timestamp,
-          "svix-signature": svix_signature,
-        })
-        payload = typeof verified === "string" ? JSON.parse(verified) : verified
-      } catch (err: any) {
-        console.warn("[Webhook Svix Verify Rejected]:", err?.message)
-        return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 })
-      }
-    } else {
-      try {
-        payload = JSON.parse(payloadString)
-      } catch {
-        return NextResponse.json({ ok: true, skipped: true, reason: "Invalid JSON payload" })
-      }
+    if (!svix_id || !svix_timestamp || !svix_signature) {
+      return NextResponse.json({ error: "Missing webhook signature headers" }, { status: 401 })
+    }
+    try {
+      const wh = new Webhook(secret)
+      const verified = wh.verify(payloadString, {
+        "svix-id": svix_id,
+        "svix-timestamp": svix_timestamp,
+        "svix-signature": svix_signature,
+      })
+      payload = typeof verified === "string" ? JSON.parse(verified) : verified
+    } catch (err: any) {
+      console.warn("[Webhook Svix Verify Rejected]:", err?.message)
+      return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 })
     }
 
     if (!payload || typeof payload !== "object") {

@@ -99,8 +99,7 @@ export const auth = betterAuth({
     // Production domain (both apex and www) so auth works on the live site
     "https://starcast.online",
     "https://www.starcast.online",
-    // Google Firebase App Hosting domains
-    "https://*.hosted.app",
+    // Dedicated Firebase App Hosting backend domain
     "https://starcast-backend--starcastonline-live.us-central1.hosted.app",
   ],
   session: {

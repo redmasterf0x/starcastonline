@@ -6,6 +6,7 @@ import { notifications, profiles, bandEvents, bands, articles } from "@/lib/db/s
 import { eq, and, desc, sql, count } from "drizzle-orm"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
+import { after } from "next/server"
 import { sendMassNewTicketEmails, sendMassNewArticleEmails } from "@/lib/email"
 
 async function getSessionUser() {
@@ -308,8 +309,8 @@ export async function broadcastNewTicketNotification(eventId: string) {
       await db.insert(notifications).values(values.slice(i, i + 250))
     }
 
-    // Fire branded email broadcast without blocking the admin response
-    sendMassNewTicketEmails({
+    // Run branded email broadcast via Next.js after() so Cloud Run keeps CPU alive until sends finish
+    const ticketEmailArgs = {
       recipients: allProfiles.map((p) => p.email),
       organizerName,
       eventTitle: row.event.title,
@@ -320,7 +321,14 @@ export async function broadcastNewTicketNotification(eventId: string) {
       priceCents: row.event.priceCents,
       vipEnabled: row.event.vipEnabled,
       eventUrl: `${baseUrl}/events/${row.event.id}`,
-    }).catch((err) => console.error("sendMassNewTicketEmails background error:", err))
+    }
+    after(async () => {
+      try {
+        await sendMassNewTicketEmails(ticketEmailArgs)
+      } catch (err) {
+        console.error("sendMassNewTicketEmails background error:", err)
+      }
+    })
 
     return { success: true, notifiedCount: values.length }
   } catch (err) {
@@ -400,15 +408,22 @@ export async function broadcastNewArticleNotification(articleId: string) {
       await db.insert(notifications).values(values.slice(i, i + 250))
     }
 
-    // Fire branded email broadcast without blocking the response
-    sendMassNewArticleEmails({
+    // Run branded email broadcast via Next.js after() so Cloud Run keeps CPU alive until sends finish
+    const articleEmailArgs = {
       recipients: allProfiles.map((p) => p.email),
       articleTitle: art.title,
       subtitle: art.subtitle,
       excerpt: art.excerpt || rawPreview,
       authorName: authorDisplayName,
       articleUrl: `${baseUrl}${articlePath}`,
-    }).catch((err) => console.error("sendMassNewArticleEmails background error:", err))
+    }
+    after(async () => {
+      try {
+        await sendMassNewArticleEmails(articleEmailArgs)
+      } catch (err) {
+        console.error("sendMassNewArticleEmails background error:", err)
+      }
+    })
 
     return { success: true, notifiedCount: values.length }
   } catch (err) {

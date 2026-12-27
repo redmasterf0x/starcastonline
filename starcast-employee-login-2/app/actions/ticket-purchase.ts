@@ -222,7 +222,9 @@ export async function createTicketCheckoutSession(input: BuyTicketInput) {
           ticketNumber: t.ticketNumber,
           qrToken: t.qrToken,
         })),
-      })
+      }).catch((emailErr) =>
+        console.error("Free ticket confirmation email warning (tickets already minted):", emailErr)
+      )
 
       if (band?.slug) revalidatePath(`/bands/${band.slug}`)
       revalidatePath(`/events/${event.id}`)
@@ -551,7 +553,9 @@ export async function verifyAndFulfillTicketOrder(
           ticketNumber: t.ticketNumber,
           qrToken: t.qrToken,
         })),
-      })
+      }).catch((emailErr) =>
+        console.error("Paid ticket confirmation email warning (tickets already minted):", emailErr)
+      )
 
       if (!options?.skipRevalidate) {
         revalidatePath(`/events/${existingOrder.eventId}`)

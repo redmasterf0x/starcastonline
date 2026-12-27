@@ -31,9 +31,15 @@ export async function GET(
   try {
     const resolvedParams = await params
     const rawKey = resolvedParams.key.join("/")
-    const decodedKey = decodeURIComponent(rawKey)
+    let decodedKey: string
+    let decodedBase: string
     const baseFilename = rawKey.split("/").pop() || ""
-    const decodedBase = decodeURIComponent(baseFilename)
+    try {
+      decodedKey = decodeURIComponent(rawKey)
+      decodedBase = decodeURIComponent(baseFilename)
+    } catch {
+      return new NextResponse("Invalid file key", { status: 400 })
+    }
 
     const candidates = Array.from(
       new Set([
@@ -65,9 +71,10 @@ export async function GET(
         const buffer = Buffer.from(rows[0].data, "base64")
         const rawMime = (rows[0].contentType || "application/octet-stream").toLowerCase().split(";")[0].trim()
         const isSafeInline = INLINE_SAFE_MIME_TYPES.has(rawMime)
-        const responseHeaders: Record<string, string> = {
+        const totalLength = buffer.length
+        const rangeHeader = request.headers.get("range")
+        const baseHeaders: Record<string, string> = {
           "Content-Type": isSafeInline ? rawMime : "application/octet-stream",
-          "Content-Length": buffer.length.toString(),
           "Accept-Ranges": "bytes",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; sandbox",
@@ -75,10 +82,43 @@ export async function GET(
         }
         if (!isSafeInline) {
           const safeDownloadName = (decodedBase || "download.bin").replace(/[^a-zA-Z0-9._-]/g, "_")
-          responseHeaders["Content-Disposition"] = `attachment; filename="${safeDownloadName}"`
+          baseHeaders["Content-Disposition"] = `attachment; filename="${safeDownloadName}"`
         }
 
-        return new NextResponse(buffer, { headers: responseHeaders })
+        // Proper HTTP 206 Partial Content support for Safari/iOS audio & media seeking
+        if (rangeHeader && rangeHeader.startsWith("bytes=") && totalLength > 0) {
+          const [rawStart, rawEnd] = rangeHeader.replace(/^bytes=/, "").split("-").map((s) => s.trim())
+          let start = rawStart ? parseInt(rawStart, 10) : 0
+          let end = rawEnd ? parseInt(rawEnd, 10) : totalLength - 1
+          if (!rawStart && rawEnd) {
+            const suffixLen = parseInt(rawEnd, 10)
+            start = Math.max(0, totalLength - suffixLen)
+            end = totalLength - 1
+          }
+          if (isNaN(start) || isNaN(end) || start < 0 || start >= totalLength || end < start) {
+            return new NextResponse("Requested Range Not Satisfiable", {
+              status: 416,
+              headers: { "Content-Range": `bytes */${totalLength}` },
+            })
+          }
+          end = Math.min(end, totalLength - 1)
+          const chunk = buffer.subarray(start, end + 1)
+          return new NextResponse(chunk, {
+            status: 206,
+            headers: {
+              ...baseHeaders,
+              "Content-Range": `bytes ${start}-${end}/${totalLength}`,
+              "Content-Length": chunk.length.toString(),
+            },
+          })
+        }
+
+        return new NextResponse(buffer, {
+          headers: {
+            ...baseHeaders,
+            "Content-Length": totalLength.toString(),
+          },
+        })
       }
     } catch (dbErr) {
       console.warn("DB blob lookup error:", dbErr)

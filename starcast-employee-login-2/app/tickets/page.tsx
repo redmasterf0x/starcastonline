@@ -122,17 +122,21 @@ export default async function TicketsPage() {
   }
 
   return (
-    <div className="public-shell min-h-[calc(100vh-5rem)] px-4 py-10 sm:py-14">
+    <div className="min-h-[calc(100vh-5rem)] px-4 py-8 sm:py-12">
       <div className="max-w-5xl mx-auto space-y-10">
-        {/* Page Header — Top City Tickets Branded Face */}
-        <div className="relative overflow-hidden rounded-3xl border border-[#20efe0]/45 bg-gradient-to-br from-[#3a0b5c]/90 via-[#1f0a4a]/95 to-[#062940]/95 p-6 sm:p-8 shadow-[0_12px_40px_rgba(232,69,214,0.22),0_4px_24px_rgba(32,239,224,0.18)]">
+        {/* Page Header — Top City Tickets Branded Dark Cosmic Glass */}
+        <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#08051c]/88 backdrop-blur-md p-6 sm:p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_56px_rgba(0,0,0,0.45)]">
           <div
-            className="pointer-events-none absolute -top-24 -left-20 h-72 w-72 rounded-full opacity-35 blur-3xl"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#2de2e6] via-[#e843d5] to-[#ebd067]"
+          />
+          <div
+            className="pointer-events-none absolute -top-24 -left-20 h-64 w-64 rounded-full opacity-25 blur-3xl"
             style={{ background: "radial-gradient(circle, #e845d6 0%, transparent 70%)" }}
             aria-hidden="true"
           />
           <div
-            className="pointer-events-none absolute -bottom-24 -right-20 h-72 w-72 rounded-full opacity-35 blur-3xl"
+            className="pointer-events-none absolute -bottom-24 -right-20 h-64 w-64 rounded-full opacity-25 blur-3xl"
             style={{ background: "radial-gradient(circle, #20efe0 0%, transparent 70%)" }}
             aria-hidden="true"
           />

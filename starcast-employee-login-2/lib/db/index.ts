@@ -23,5 +23,26 @@ export function resolvePostgresUrl(): string {
 }
 
 const connectionUrl = resolvePostgresUrl()
-export const pool = new Pool({ connectionString: connectionUrl })
+
+const globalForPg = globalThis as unknown as {
+  __starcastPgPool?: Pool
+}
+
+function createPool() {
+  const p = new Pool({
+    connectionString: connectionUrl,
+    max: 10,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+  })
+  p.on("error", (err) => {
+    console.error("[pg.Pool] Unexpected idle client error:", err?.message || err)
+  })
+  return p
+}
+
+export const pool = globalForPg.__starcastPgPool ?? createPool()
+if (process.env.NODE_ENV !== "production") {
+  globalForPg.__starcastPgPool = pool
+}
 export const db = drizzle(pool, { schema })

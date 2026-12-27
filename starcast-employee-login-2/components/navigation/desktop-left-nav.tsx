@@ -190,20 +190,20 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
 
   return (
     <aside
-      className={`hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-16 sm:top-20 h-[calc(100vh-4rem)] sm:h-[calc(100vh-5rem)] border-r border-[#38bdf8]/25 bg-gradient-to-b from-[#162058] via-[#111845] to-[#0c1136] shadow-[4px_0_24px_rgba(2,132,199,0.18)] z-40 select-none relative overflow-hidden ${className}`}
+      className={`hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-16 sm:top-[72px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-4.5rem)] border-r border-white/[0.08] bg-[#060622]/90 backdrop-blur-xl shadow-[4px_0_24px_rgba(0,0,0,0.35)] z-40 select-none relative overflow-hidden ${className}`}
       aria-label="Member Navigation"
     >
-      {/* Bright Top Sky-Blue Ambient Glow */}
-      <div className="pointer-events-none absolute -top-16 -left-12 w-48 h-48 rounded-full bg-[#38bdf8]/20 blur-3xl" />
+      {/* Subtle StarCast Cyan/Orange Ambient Glow */}
+      <div className="pointer-events-none absolute -top-16 -left-12 w-48 h-48 rounded-full bg-[#20efe0]/10 blur-3xl" />
 
       {/* Prominent User Profile Header at the Top */}
-      <div className="px-3.5 pt-4 pb-3.5 border-b border-white/[0.12] relative z-10">
+      <div className="px-3.5 pt-4 pb-3.5 border-b border-white/[0.08] relative z-10">
         <Link
           href="/dashboard"
-          className="group flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.13] border border-white/[0.15] transition-all shadow-sm"
+          className="group flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] transition-all"
         >
           <div className="relative w-10 h-10 rounded-full bg-gradient-to-tr from-[#ea6f2a] via-[#ffd166] to-[#20efe0] p-0.5 shrink-0">
-            <div className="w-full h-full rounded-full bg-[#0f1642] flex items-center justify-center overflow-hidden">
+            <div className="w-full h-full rounded-full bg-[#070726] flex items-center justify-center overflow-hidden">
               {userProfile?.profilePic ? (
                 <img
                   src={userProfile.profilePic}
@@ -214,7 +214,7 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
                 <User className="w-4 h-4 text-[#ffd166]" />
               )}
             </div>
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#111845]" />
+            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#060622]" />
           </div>
 
           <div className="min-w-0 flex-1">
@@ -223,16 +223,16 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
               {userProfile?.username ? (
-                <span className="text-xs text-[#bae6fd] font-medium truncate">
+                <span className="text-xs text-[#9a9fc4] font-medium truncate">
                   @{userProfile.username}
                 </span>
               ) : (
-                <span className="text-xs text-[#bae6fd] font-medium truncate">
+                <span className="text-xs text-[#9a9fc4] font-medium truncate">
                   {isAdmin ? "Admin" : isCrew ? "Staff" : "Member"}
                 </span>
               )}
               {(isAdmin || isCrew) && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#20efe0]/20 text-[#20efe0] border border-[#20efe0]/30 leading-none">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#20efe0]/15 text-[#20efe0] border border-[#20efe0]/30 leading-none">
                   {isAdmin ? "Admin" : "Staff"}
                 </span>
               )}
@@ -251,14 +251,14 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
               href={item.href}
               className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                 item.active
-                  ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/25 font-bold"
-                  : "text-[#e2e8f0] hover:bg-white/[0.1] hover:text-white"
+                  ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/20 font-bold"
+                  : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Icon
                   className={`w-4 h-4 shrink-0 transition-colors ${
-                    item.active ? "text-white" : "text-[#38bdf8] group-hover:text-[#20efe0]"
+                    item.active ? "text-white" : "text-[#20efe0]/80 group-hover:text-[#20efe0]"
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -278,8 +278,8 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
         })}
 
         {staffLinks.length > 0 && (
-          <div className="pt-3.5 mt-3.5 border-t border-white/[0.12] space-y-1">
-            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#7dd3fc]">
+          <div className="pt-3.5 mt-3.5 border-t border-white/[0.08] space-y-1">
+            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#20efe0]/75">
               Team
             </div>
             {staffLinks.map((item) => {
@@ -290,8 +290,8 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
                   href={item.href}
                   className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                     item.active
-                      ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/25 font-bold"
-                      : "text-[#e2e8f0] hover:bg-white/[0.1] hover:text-white"
+                      ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/20 font-bold"
+                      : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -310,10 +310,10 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
       </nav>
 
       {/* Minimal Sign Out Footer */}
-      <div className="p-3 border-t border-white/[0.12] bg-[#0b1030]/60 relative z-10">
+      <div className="p-3 border-t border-white/[0.08] bg-[#040417]/70 relative z-10">
         <button
           onClick={handleSignOut}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold text-[#cbd5e1] hover:text-white hover:bg-rose-500/25 transition-colors"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold text-[#9a9fc4] hover:text-white hover:bg-rose-500/20 transition-colors"
         >
           <LogOut className="w-4 h-4 shrink-0 text-rose-400" />
           <span>Sign Out</span>

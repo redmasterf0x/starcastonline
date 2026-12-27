@@ -49,12 +49,9 @@ export function AppShell({ children }: AppShellProps) {
           {/* Right Column: Main Content Area + Footer */}
           <div className="flex-1 min-w-0 flex flex-col w-full relative">
             <main
-              key={pathname}
-              className={`flex-1 min-w-0 w-full right-panel-animate fill-mode-both transition-all ${
+              className={`flex-1 min-w-0 w-full transition-opacity duration-200 ${
                 transitPhase === "fading-out" || transitPhase === "warping"
-                  ? "opacity-0 scale-[0.97] blur-[2px] pointer-events-none duration-180 ease-in"
-                  : transitPhase === "fading-in"
-                  ? "opacity-100 scale-100 blur-0 pointer-events-auto duration-260 ease-out"
+                  ? "opacity-0 pointer-events-none"
                   : "opacity-100 pointer-events-auto"
               }`}
             >

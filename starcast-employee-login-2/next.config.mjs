@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   output: 'standalone',
   compress: true,
@@ -20,8 +20,9 @@ const nextConfig = {
   },
   // Disable trailing slash redirects so webhooks work
   skipTrailingSlashRedirect: true,
-  // Ensure OpenGraph & Twitter <meta> tags always render inside <head> (never streamed into <body>) so Facebook/iMessage/Discord scrapers always see event thumbnails
-  htmlLimitedBots: /.*/,
+  // Ensure OpenGraph & Twitter <meta> tags render inside <head> for social/search crawlers without blocking streaming SSR for human visitors
+  htmlLimitedBots:
+    /facebookexternalhit|Facebot|Twitterbot|Discordbot|Slackbot|WhatsApp|LinkedInBot|TelegramBot|Applebot|iMessage|Pinterest|Googlebot|bingbot|DuckDuckBot|MetaInspector/i,
   async headers() {
     return [
       {

@@ -154,43 +154,50 @@ export function ResponsiveHeader({
     <header
       className={`sticky top-0 z-50 backdrop-blur-xl w-full max-w-full overflow-x-clip transition-colors duration-300 ${
         isTopCityTicketsTheme
-          ? "border-b-2 border-[#20efe0]/80 bg-gradient-to-r from-[#5a0f78] via-[#d636c4] to-[#0aa6bd] shadow-[0_8px_32px_rgba(214,54,196,0.4),0_2px_18px_rgba(32,239,224,0.35)]"
-          : "border-b border-[#38bdf8]/40 bg-[#0284c7] shadow-[0_8px_30px_rgba(2,132,199,0.35)]"
+          ? "bg-[#08051c]/88 shadow-[0_8px_32px_rgba(0,0,0,0.5),0_2px_20px_rgba(232,69,214,0.16)]"
+          : "bg-[#05051f]/82 shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
       }`}
     >
-      <div className="mx-auto max-w-7xl px-3 sm:px-6">
-        <div className="flex h-16 sm:h-20 items-center justify-between gap-2 sm:gap-4 w-full">
+      {/* Subtle 2026 ambient top-bar tint for Top City Tickets */}
+      {isTopCityTicketsTheme && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#e845d6]/14 via-transparent to-[#20efe0]/14"
+        />
+      )}
+      <div className="relative mx-auto max-w-7xl px-3 sm:px-6">
+        <div className="flex h-16 sm:h-[72px] items-center justify-between gap-2 sm:gap-4 w-full">
           {/* Left section: StarCast Logo */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Left-aligned, Responsive StarCast Online Logo with BETA Tag */}
-            <Link href="/" className="flex items-center gap-2 sm:gap-3.5 transition-all hover:opacity-90 group min-w-0">
+            <Link href="/" className="flex items-center gap-2 sm:gap-3 transition-all hover:opacity-95 group min-w-0">
               <div className="relative flex items-center justify-center shrink-0">
                 <img
                   src={brandAssets.capstone.white || "/placeholder.svg"}
                   alt="StarCast Mascot"
-                  className="h-9 w-9 xs:h-10 xs:w-10 sm:h-12 sm:w-12 md:h-14 md:w-14 object-contain drop-shadow-md transition-transform group-hover:scale-105"
+                  className="h-9 w-9 sm:h-11 sm:w-11 object-contain drop-shadow-[0_2px_12px_rgba(32,239,224,0.2)] transition-transform group-hover:scale-105"
                 />
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <div className="flex flex-col text-left leading-none min-w-0">
                   <div className="flex items-baseline gap-1 sm:gap-1.5 truncate">
-                    <span className="text-base xs:text-lg sm:text-2xl md:text-3xl font-black tracking-wide sm:tracking-wider text-white drop-shadow-md truncate">
+                    <span className="text-base sm:text-xl md:text-2xl font-black tracking-wide text-white truncate">
                       STARCAST
                     </span>
-                    <span className="text-base xs:text-lg sm:text-2xl md:text-3xl font-black tracking-wide sm:tracking-wider text-[#ffd166] drop-shadow-md truncate">
+                    <span className="text-base sm:text-xl md:text-2xl font-black tracking-wide text-[#ffd166] truncate">
                       ONLINE
                     </span>
                   </div>
                 </div>
-                <span className="hidden xs:inline-flex rounded-full bg-[#ea6f2a] px-1.5 sm:px-2.5 py-0.5 text-[9px] sm:text-xs font-black uppercase tracking-widest text-white shadow-md border border-white/40 ring-1 ring-[#ea6f2a]/50 shrink-0">
+                <span className="hidden sm:inline-flex rounded-full bg-[#ea6f2a]/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-[#ffd166] border border-[#ea6f2a]/45 shrink-0">
                   BETA
                 </span>
               </div>
             </Link>
           </div>
 
-          {/* Desktop Navigation (Streamlined on desktop) */}
-          <nav className="hidden items-center gap-1 rounded-full border border-white/20 bg-[#05052d]/60 p-1 shadow-inner backdrop-blur-md lg:flex">
+          {/* Desktop Navigation (Refined Dark Cosmic Glass pill bar) */}
+          <nav className="hidden items-center gap-1 rounded-full border border-white/[0.09] bg-white/[0.04] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md lg:flex">
             {desktopNavLinks.map(
               (link) =>
                 link.show && (
@@ -199,14 +206,14 @@ export function ResponsiveHeader({
                     href={link.href}
                     target={link.external ? "_blank" : undefined}
                     rel={link.external ? "noopener noreferrer" : undefined}
-                    className={`rounded-full px-3.5 py-2 text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
                       currentPage === link.href || activePath === link.href
                         ? isTopCityTicketsTheme
                           ? "bg-gradient-to-r from-[#e845d6] to-[#20efe0] text-[#05051f] shadow-md font-extrabold"
-                          : "bg-[#ea6f2a] text-white shadow-sm font-bold"
+                          : "bg-[#ea6f2a] text-white shadow-sm shadow-[#ea6f2a]/30 font-bold"
                         : link.label === "Merch"
-                          ? "text-[#ffd166] font-semibold hover:bg-white/15 hover:text-white"
-                          : "text-[#e2e8f0] hover:bg-white/15 hover:text-white"
+                          ? "text-[#ffd166] font-semibold hover:bg-white/[0.08] hover:text-white"
+                          : "text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
                     {link.label}
@@ -216,13 +223,13 @@ export function ResponsiveHeader({
           </nav>
 
           {/* Auth buttons */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2.5">
             {loggedIn ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Link
                   href="/dashboard"
                   title="Notifications & Dashboard"
-                  className="relative inline-flex items-center justify-center h-9 px-2.5 rounded-full border border-white/25 bg-[#05052d]/60 text-white hover:bg-[#05052d] transition-colors"
+                  className="relative inline-flex items-center justify-center h-9 px-2.5 rounded-full border border-white/[0.12] bg-white/[0.04] text-white hover:bg-white/[0.1] hover:border-[#20efe0]/40 transition-all"
                 >
                   <Bell className="w-4 h-4 text-[#ffd166]" />
                   {unreadNotifs > 0 && (
@@ -235,7 +242,7 @@ export function ResponsiveHeader({
                   onClick={handleSignOut}
                   variant="outline"
                   size="sm"
-                  className="border-white/30 bg-[#05052d]/60 text-white hover:bg-[#05052d] hover:text-white"
+                  className="rounded-full border-white/[0.14] bg-white/[0.04] text-[#dbe0fb] hover:bg-white/[0.1] hover:text-white"
                 >
                   Sign Out
                 </Button>
@@ -244,16 +251,16 @@ export function ResponsiveHeader({
               <Button
                 onClick={handleLogin}
                 size="sm"
-                className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-semibold shadow-md shadow-[#ea6f2a]/30 border border-white/20"
+                className="rounded-full bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold shadow-md shadow-[#ea6f2a]/25 px-4"
               >
                 Sign In / Sign Up
               </Button>
             )}
           </div>
 
-          {/* Mobile menu toggle (Fixed: shrink-0 ml-auto so it never overflows off screen) */}
+          {/* Mobile menu toggle */}
           <button
-            className="shrink-0 ml-auto rounded-lg p-2 text-[#e4e7f5] transition-colors hover:bg-white/15 hover:text-[#f5f7ff] lg:hidden relative"
+            className="shrink-0 ml-auto rounded-xl p-2 text-[#dbe0fb] transition-colors hover:bg-white/[0.08] hover:text-white lg:hidden relative"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -265,9 +272,19 @@ export function ResponsiveHeader({
         </div>
       </div>
 
+      {/* Razor-sharp 1px bottom specular rim */}
+      <div
+        aria-hidden="true"
+        className={`h-px w-full ${
+          isTopCityTicketsTheme
+            ? "bg-gradient-to-r from-[#e845d6]/80 via-[#ffd166]/45 to-[#20efe0]/80"
+            : "bg-gradient-to-r from-transparent via-[#20efe0]/35 to-transparent"
+        }`}
+      />
+
         {/* Mobile menu (Comprehensive on mobile) */}
         {mobileMenuOpen && (
-          <div className="flex flex-col gap-2.5 border-t border-[#6477b8]/35 bg-[#1d2053]/96 px-4 py-4 shadow-xl backdrop-blur-xl lg:hidden max-h-[80vh] overflow-y-auto">
+          <div className="flex flex-col gap-1.5 border-t border-white/[0.08] bg-[#070720]/96 px-4 py-4 shadow-2xl backdrop-blur-xl lg:hidden max-h-[80vh] overflow-y-auto">
             {mobileNavLinks.map(
               (link) =>
                 link.show && (
@@ -277,10 +294,10 @@ export function ResponsiveHeader({
                     target={link.external ? "_blank" : undefined}
                     rel={link.external ? "noopener noreferrer" : undefined}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`text-sm font-medium py-2 px-2.5 rounded-xl transition-colors flex items-center justify-between ${
-                      currentPage === link.href
-                        ? "bg-[#ea6f2a]/20 text-[#ea6f2a] font-bold"
-                        : "text-[#d4d8ee] hover:bg-white/10 hover:text-[#f5f7ff]"
+                    className={`text-sm font-medium py-2.5 px-3 rounded-xl transition-colors flex items-center justify-between ${
+                      activePath === link.href || currentPage === link.href
+                        ? "bg-[#ea6f2a]/20 text-[#ffd166] border border-[#ea6f2a]/35 font-bold"
+                        : "text-[#d4d8ee] hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
                     <span>{link.label}</span>
@@ -292,13 +309,13 @@ export function ResponsiveHeader({
                   </Link>
                 )
             )}
-            <div className="pt-3 border-t border-[#20205a]/60">
+            <div className="pt-3 mt-1 border-t border-white/[0.08]">
               {loggedIn ? (
                 <Button
                   onClick={handleSignOut}
                   variant="outline"
                   size="sm"
-                  className="w-full border-[#aeb8dd]/45 bg-[#303568]/35 text-[#e4e7f5] hover:bg-[#8796cb]/20 hover:text-[#f5f7ff]"
+                  className="w-full rounded-xl border-white/[0.14] bg-white/[0.05] text-[#e4e7f5] hover:bg-white/[0.1] hover:text-white"
                 >
                   Sign Out
                 </Button>
@@ -306,7 +323,7 @@ export function ResponsiveHeader({
                 <Button
                   onClick={handleLogin}
                   size="sm"
-                  className="w-full bg-[#ea6f2a] hover:bg-[#f2854a] text-white font-bold"
+                  className="w-full rounded-xl bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold"
                 >
                   Sign In / Sign Up
                 </Button>

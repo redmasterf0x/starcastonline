@@ -281,78 +281,33 @@ export default async function HomePage() {
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-10 md:space-y-14">
       {/* ── TOP SECTION: ARTICLES (LEFT) & COMMUNITY POSTS (RIGHT) ── */}
-      <section className="relative w-full rounded-3xl border border-[#20205a]/60 bg-gradient-to-b from-[#080829] via-[#05051f] to-[#05051f] p-4 sm:p-6 lg:p-8 overflow-hidden shadow-2xl">
-        {/* Subtle cosmic ambient glow */}
-        <div className="absolute top-0 right-1/4 w-[500px] h-[350px] bg-[#ea6f2a]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-10 left-10 w-[400px] h-[300px] bg-[#22b573]/10 rounded-full blur-3xl pointer-events-none" />
+      <section className="relative w-full rounded-2xl border border-white/[0.08] bg-[#080826]/78 backdrop-blur-md p-4 sm:p-6 lg:p-8 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_60px_rgba(0,0,0,0.38)]">
+        {/* Subtle single focal ambient glow */}
+        <div className="absolute -top-24 right-1/4 w-[420px] h-[280px] bg-[#ea6f2a]/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative w-full space-y-6">
-          {/* Quick-Nav Broadcast Bar */}
-          <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#20205a]/40 flex-wrap">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-mono font-bold tracking-wider text-[#ffd166]">
-              <Flame className="w-4 h-4 text-[#ea6f2a] animate-pulse shrink-0" />
-              <span className="uppercase text-[#f5f7ff]">STARCAST BROADCAST NETWORK</span>
+          {/* Sleek Broadcast Header + Compact Quiz CTA (no redundant nav links) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-2 w-2 rounded-full bg-[#20efe0] shadow-[0_0_10px_#20efe0]" />
+              <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#ffd166]">
+                StarCast Broadcast Network
+              </span>
+              <span className="hidden md:inline text-xs text-[#9a9fc4]">
+                &bull; Topeka Independent Shows, Music &amp; Live Tickets
+              </span>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap text-xs">
-              <Link
-                href="/articles"
-                className="px-3 py-1.5 rounded-full bg-[#0c0c3f]/80 hover:bg-[#22b573]/20 border border-[#20205a] hover:border-[#22b573]/50 text-[#cbd0f2] hover:text-[#f5f7ff] transition-all font-medium flex items-center gap-1.5"
-              >
-                <FileText className="w-3.5 h-3.5 text-[#22b573]" /> All Articles
-              </Link>
-              <Link
-                href="/watch"
-                className="px-3 py-1.5 rounded-full bg-[#0c0c3f]/80 hover:bg-[#ea6f2a]/20 border border-[#20205a] hover:border-[#ea6f2a]/50 text-[#cbd0f2] hover:text-[#f5f7ff] transition-all font-medium flex items-center gap-1.5"
-              >
-                <Tv className="w-3.5 h-3.5 text-[#ea6f2a]" /> Shows
-              </Link>
-              <Link
-                href="/bands"
-                className="px-3 py-1.5 rounded-full bg-[#0c0c3f]/80 hover:bg-[#20efe0]/20 border border-[#20205a] hover:border-[#20efe0]/50 text-[#cbd0f2] hover:text-[#f5f7ff] transition-all font-medium flex items-center gap-1.5"
-              >
-                <Music className="w-3.5 h-3.5 text-[#20efe0]" /> Bands
-              </Link>
-              <Link
-                href="/quiz"
-                className="px-3 py-1.5 rounded-full bg-[#0c0c3f]/80 hover:bg-[#20efe0]/20 border border-[#20205a] hover:border-[#20efe0]/50 text-[#cbd0f2] hover:text-[#f5f7ff] transition-all font-medium flex items-center gap-1.5"
-              >
-                <HelpCircle className="w-3.5 h-3.5 text-[#20efe0]" /> Quiz
-              </Link>
-              <Link
-                href="/community"
-                className="px-3 py-1.5 rounded-full bg-[#0c0c3f]/80 hover:bg-[#ffd166]/20 border border-[#20205a] hover:border-[#ffd166]/50 text-[#cbd0f2] hover:text-[#f5f7ff] transition-all font-medium flex items-center gap-1.5"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-[#ffd166]" /> The DECK
-              </Link>
-            </div>
-          </div>
 
-          {/* QUIZ PROMO BANNER */}
-          <div className="rounded-2xl border border-[#20efe0]/35 bg-gradient-to-r from-[#0c0c3f]/95 via-[#0e1747]/95 to-[#0c0c3f]/95 p-3.5 sm:p-4.5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl hover:border-[#20efe0]/60 transition-all duration-300">
-            <div className="flex items-center gap-3.5 w-full sm:w-auto">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#20efe0]/15 border border-[#20efe0]/30 flex items-center justify-center text-[#20efe0] shrink-0 shadow-[0_0_20px_rgba(32,239,224,0.18)]">
-                <HelpCircle className="w-5 h-5 sm:w-6 sm:h-6 text-[#20efe0]" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-[#ffd166]">
-                    OFFICIAL CHALLENGE
-                  </span>
-                  <span className="text-xs text-[#20efe0] font-mono hidden md:inline">• 5 Questions</span>
-                </div>
-                <h3 className="text-sm sm:text-base font-black text-[#f5f7ff] tracking-tight truncate">
-                  Take the StarCast Quiz
-                </h3>
-                <p className="text-xs text-[#cbd0f2] hidden sm:block truncate">
-                  Test your show knowledge across StarCast broadcasts, hosts, and Topeka lore.
-                </p>
-              </div>
-            </div>
-            <Button asChild size="sm" className="w-full sm:w-auto bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold text-xs sm:text-sm rounded-xl px-5 h-10 shrink-0 shadow-lg shadow-[#ea6f2a]/25">
-              <Link href="/quiz">
-                Take the Quiz Now <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Link>
-            </Button>
+            <Link
+              href="/quiz"
+              className="inline-flex items-center justify-between sm:justify-center gap-2 rounded-full border border-[#20efe0]/35 bg-[#20efe0]/10 hover:bg-[#20efe0]/20 px-3.5 py-1.5 text-xs font-bold text-[#20efe0] transition-all shrink-0"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <HelpCircle className="w-3.5 h-3.5" />
+                StarCast Trivia Quiz
+              </span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           {/* ── SPLIT GRID: ARTICLES ON LEFT (7 COLS) // COMMUNITY POSTS ON RIGHT (5 COLS) ── */}

@@ -314,7 +314,7 @@ export function EventBuyClient({
   })
 
   return (
-    <div className="public-shell min-h-[calc(100vh-5rem)] px-4 py-8 sm:py-12">
+    <div className="min-h-[calc(100vh-5rem)] px-4 pt-8 pb-24 lg:pb-12 sm:pt-12">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -390,7 +390,7 @@ export function EventBuyClient({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Flyer + Event Info */}
-          <div className="lg:col-span-7 rounded-3xl border border-[#20205a] bg-[#0c0c3f]/85 overflow-hidden shadow-2xl">
+          <div className="lg:col-span-7 rounded-2xl border border-white/[0.09] bg-[#0a0a2e]/85 backdrop-blur-md overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.4)]">
             {event.flyerUrl ? (
               <div className="w-full max-h-[420px] bg-[#05052d] overflow-hidden border-b border-[#20205a]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -555,7 +555,10 @@ export function EventBuyClient({
           </div>
 
           {/* Right: Ticket Checkout / Claim Card */}
-          <div className="lg:col-span-5 rounded-3xl border border-[#20efe0]/35 bg-[#0c0c3f] p-6 sm:p-7 shadow-2xl space-y-5 sticky top-24">
+          <div
+            id="ticket-checkout-card"
+            className="lg:col-span-5 rounded-2xl border border-[#20efe0]/30 bg-[#0a0a2e]/90 backdrop-blur-md p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.45)] space-y-5 sticky top-24 scroll-mt-24"
+          >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#20205a]/70">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -852,6 +855,35 @@ export function EventBuyClient({
           </div>
         </div>
       </div>
+
+      {/* Sticky Mobile Get Tickets CTA Bar */}
+      {!isInactive && !isSoldOut && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.1] bg-[#060622]/95 backdrop-blur-xl px-4 py-3 shadow-[0_-8px_28px_rgba(0,0,0,0.5)]">
+          <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#9a9fc4] truncate">{event.title}</p>
+              <p className="text-base font-black text-white leading-tight">
+                {isFree ? "FREE" : `$${(activeUnitPriceCents / 100).toFixed(2)}`}
+                <span className="ml-1.5 text-[11px] font-semibold text-[#20efe0]">
+                  {activeRemaining} left
+                </span>
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById("ticket-checkout-card")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }}
+              className="shrink-0 h-11 px-5 rounded-xl bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-extrabold text-sm shadow-lg shadow-[#ea6f2a]/25"
+            >
+              <Ticket className="w-4 h-4 mr-1.5" />
+              Get Tickets
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Edit Ticket / Event Modal (right on the ticket page itself) */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

@@ -657,7 +657,7 @@ export default function CommunityPage() {
 
   // Main community hub view
   return (
-    <div className="public-shell flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col">
       <ResponsiveHeader
         currentPage="/community"
         isAdmin={isAdmin}
@@ -742,9 +742,9 @@ export default function CommunityPage() {
 
           {/* Center Stream Column (Expands across middle and right space) */}
           <div className="flex-1 min-w-0 space-y-6">
-            {/* Stream Selector Pills */}
+            {/* Stream Selector Pills (Desktop only — mobile uses the unified pill bar above) */}
             {(activeTab === "deck" || activeTab === "feed" || activeTab === "bands") && (
-              <div className="p-1.5 rounded-2xl bg-[#0c0c3f]/80 border border-[#20205a]/70 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+              <div className="hidden lg:flex p-1.5 rounded-2xl bg-[#0a0a2e]/85 border border-white/[0.08] backdrop-blur-md items-center gap-1.5 shadow-lg">
                 {[
                   { id: "deck" as const, label: "The DECK", icon: Sparkles },
                   { id: "feed" as const, label: "Discussions", icon: MessageSquare },
