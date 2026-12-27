@@ -38,11 +38,17 @@ export function CelestialRadar() {
   const { currentPlanet, transitTo, isWarping, audioEnabled, toggleAudio } =
     useSpaceflight()
   const [isOpen, setIsOpen] = useState(false)
+  const hideOnMobileBottom =
+    pathname?.startsWith("/events/") || pathname?.startsWith("/merch")
 
   return (
     <>
-      {/* Floating Radar Toggle Button (Bottom-Right) */}
-      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+      {/* Floating Radar Toggle Button (Bottom-Right) — hidden on mobile checkout/merch pages so sticky CTAs stay unobstructed */}
+      <div
+        className={`fixed bottom-5 right-5 z-40 ${
+          hideOnMobileBottom ? "hidden lg:flex" : "flex"
+        } items-center gap-2`}
+      >
         <button
           onClick={() => setIsOpen((prev) => !prev)}
           className="group relative flex items-center gap-2.5 rounded-full border border-[#20205a]/80 bg-[#0c0c3f]/90 px-3.5 py-2 text-xs font-mono text-[#f5f7ff] shadow-xl backdrop-blur-md transition-all hover:scale-105 hover:border-[#ea6f2a] hover:shadow-[#ea6f2a]/20 active:scale-95"

@@ -62,7 +62,7 @@ export function SellerOnboardingSlideshow({
         />
 
         {/* Header bar with Logo, Step counter, and Skip button */}
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-7 pt-5 pb-3 border-b border-[#20205a]/80">
+        <div className="flex items-center justify-between gap-3 px-5 sm:px-7 pr-12 sm:pr-14 pt-5 pb-3 border-b border-[#20205a]/80">
           <div className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

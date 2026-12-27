@@ -749,7 +749,6 @@ export function EventBuyClient({
                         {upcomingOccurrences.map((occ, idx) => {
                           const labelDate = occ.toLocaleDateString("en-US", {
                             timeZone: "America/Chicago",
-                            weekday: "short",
                             month: "short",
                             day: "numeric",
                             year: "numeric",
@@ -758,7 +757,7 @@ export function EventBuyClient({
                             <option key={occ.toISOString()} value={occ.toISOString()}>
                               {idx === 0
                                 ? `This ${periodLabel === "week" ? "Week" : periodLabel === "month" ? "Month" : "Show"} — ${labelDate} (Default)`
-                                : labelDate}
+                                : `${occ.toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "short" })}, ${labelDate}`}
                             </option>
                           )
                         })}
