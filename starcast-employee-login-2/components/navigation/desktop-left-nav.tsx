@@ -21,6 +21,7 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { getMyProfile } from "@/app/actions/profile"
 import { getUnreadNotificationCount } from "@/app/actions/notifications"
+import { getRouteTheme } from "@/lib/route-theme"
 
 interface DesktopLeftNavProps {
   currentPage?: string
@@ -188,13 +189,15 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
     session?.user?.name ||
     "Member"
 
+  const activeTheme = getRouteTheme(currentPage)
+
   return (
     <aside
       className={`hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-16 sm:top-[72px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-4.5rem)] border-r border-white/[0.08] bg-[#060622]/90 backdrop-blur-xl shadow-[4px_0_24px_rgba(0,0,0,0.35)] z-40 select-none relative overflow-hidden ${className}`}
       aria-label="Member Navigation"
     >
-      {/* Subtle StarCast Cyan/Orange Ambient Glow */}
-      <div className="pointer-events-none absolute -top-16 -left-12 w-48 h-48 rounded-full bg-[#20efe0]/10 blur-3xl" />
+      {/* Route-coordinated Top Ambient Glow */}
+      <div className={`pointer-events-none absolute -top-16 -left-12 w-48 h-48 rounded-full blur-3xl transition-colors duration-300 ${activeTheme.leftNavGlowClass}`} />
 
       {/* Prominent User Profile Header at the Top */}
       <div className="px-3.5 pt-4 pb-3.5 border-b border-white/[0.08] relative z-10">
@@ -245,20 +248,21 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
       <nav className="flex-1 overflow-y-auto shows-row-scroll px-3 py-3.5 space-y-1 relative z-10">
         {primaryLinks.map((item) => {
           const Icon = item.icon
+          const itemTheme = getRouteTheme(item.href)
           return (
             <Link
               key={item.href}
               href={item.href}
               className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                 item.active
-                  ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/20 font-bold"
+                  ? itemTheme.leftNavActiveClass
                   : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Icon
                   className={`w-4 h-4 shrink-0 transition-colors ${
-                    item.active ? "text-white" : "text-[#20efe0]/80 group-hover:text-[#20efe0]"
+                    item.active ? "text-current" : `${itemTheme.iconTintClass} opacity-75 group-hover:opacity-100`
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -267,7 +271,7 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
               {item.badge && (
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 leading-none ${
-                    item.active ? "bg-white text-[#ea6f2a]" : "bg-[#ea6f2a] text-white"
+                    item.active ? "bg-white text-[#05051f]" : "bg-[#ea6f2a] text-white"
                   }`}
                 >
                   {item.badge}

@@ -227,7 +227,7 @@ export default function ArticlesPage() {
   }
 
   return (
-    <div className="public-shell flex flex-col">
+    <div className="flex flex-col">
       <ResponsiveHeader
         currentPage="/articles"
         isAdmin={isAdmin}
@@ -238,18 +238,18 @@ export default function ArticlesPage() {
       />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12 md:py-16 flex-1 w-full overflow-x-hidden">
-        {/* Page Header */}
+        {/* Page Header — Editorial Emerald Identity */}
         <div className="mb-12 md:mb-16">
-          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 border-b border-[#20205a]/50 pb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 border-b border-[#22b573]/30 pb-8">
             <div>
-              <p className="text-xs font-medium tracking-[0.2em] text-[#ea6f2a] uppercase mb-3">The Press</p>
+              <p className="text-xs font-extrabold tracking-[0.2em] text-[#34d399] uppercase mb-3">The Press</p>
               <h1 className="text-4xl md:text-5xl font-bold text-[#f5f7ff] tracking-tight">Articles</h1>
             </div>
             <div className="flex gap-2 w-full sm:w-auto">
             {canWriteArticles && (
               <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button className="bg-gradient-to-r from-[#ea6f2a] to-[#bc3f00] hover:from-[#bc3f00] hover:to-[#bc3f00] text-[#f5f7ff]">Create Article</Button>
+                  <Button className="bg-gradient-to-r from-[#22b573] to-[#16a34a] hover:opacity-95 text-[#05051f] font-extrabold shadow-lg shadow-[#22b573]/25">Create Article</Button>
                 </DialogTrigger>
                 <DialogContent className="w-[96vw] max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto bg-[#0c0c3f] border-[#20205a] text-[#f5f7ff] shadow-2xl p-6 sm:p-8">
                   <DialogHeader>

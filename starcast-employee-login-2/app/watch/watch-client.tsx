@@ -185,10 +185,10 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
   const isFiltering = searchQuery.trim().length > 0 || selectedShow !== "all"
 
   return (
-    <div className="min-h-screen bg-[#05051a] text-[#f5f7ff] pb-20">
-      {/* 1. Cinematic Billboard Hero */}
+    <div className="min-h-screen bg-[#05051f] text-[#f5f7ff] pb-20">
+      {/* 1. Cinematic Billboard Hero — Signal Crimson-Orange Identity */}
       {billboardVideo && !isFiltering && (
-        <section className="relative w-full min-h-[500px] sm:min-h-[560px] lg:min-h-[640px] flex items-end overflow-hidden border-b border-[#20205a]/60">
+        <section className="relative w-full min-h-[500px] sm:min-h-[560px] lg:min-h-[640px] flex items-end overflow-hidden border-b border-white/[0.08]">
           {/* Billboard Image Backdrop */}
           <div className="absolute inset-0 z-0">
             <img
@@ -200,10 +200,10 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
               }}
               className="w-full h-full object-cover object-center scale-105 filter brightness-75 transition-transform duration-1000"
             />
-            {/* Multi-stage ambient gradients for Netflix atmosphere */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#05051a] via-[#05051a]/60 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#05051a] via-[#05051a]/70 to-transparent" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(32,239,224,0.15),transparent_60%)]" />
+            {/* Multi-stage ambient gradients for Cinema Broadcast atmosphere */}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#05051f] via-[#05051f]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#05051f] via-[#05051f]/70 to-transparent" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,90,54,0.16),transparent_60%)]" />
           </div>
 
           {/* Billboard Info Overlay */}
@@ -211,24 +211,24 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
             <div className="max-w-2xl space-y-4">
               {/* Badges */}
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/90 text-white text-xs font-black tracking-wider uppercase shadow-lg shadow-red-600/30">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-[#ff5a36] to-[#ea6f2a] text-white text-xs font-black tracking-wider uppercase shadow-lg shadow-[#ff5a36]/30">
                   <Flame className="w-3.5 h-3.5 fill-current" />
                   Featured Broadcast
                 </span>
                 <Badge
                   variant="outline"
-                  className="border-[#20efe0]/50 text-[#20efe0] bg-[#0c0c3f]/80 backdrop-blur-md px-3 py-1 text-xs font-bold uppercase tracking-wider"
+                  className="border-[#ff5a36]/50 text-[#ff8a70] bg-[#0b061a]/80 backdrop-blur-md px-3 py-1 text-xs font-bold uppercase tracking-wider"
                 >
                   {billboardVideo.show}
                 </Badge>
                 {billboardVideo.duration && (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[#9a9fc4] bg-[#0c0c3f]/60 px-2.5 py-1 rounded-md border border-[#20205a]">
-                    <Clock className="w-3 h-3 text-[#ea6f2a]" /> {billboardVideo.duration}
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[#cbd5f5] bg-white/[0.06] px-2.5 py-1 rounded-md border border-white/[0.1]">
+                    <Clock className="w-3 h-3 text-[#ff8a70]" /> {billboardVideo.duration}
                   </span>
                 )}
                 {billboardVideo.views && (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[#9a9fc4] bg-[#0c0c3f]/60 px-2.5 py-1 rounded-md border border-[#20205a]">
-                    <Eye className="w-3 h-3 text-[#20efe0]" /> {billboardVideo.views}
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[#cbd5f5] bg-white/[0.06] px-2.5 py-1 rounded-md border border-white/[0.1]">
+                    <Eye className="w-3 h-3 text-[#ff8a70]" /> {billboardVideo.views}
                   </span>
                 )}
               </div>
@@ -239,7 +239,7 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
               </h1>
 
               {/* Channel Tagline */}
-              <p className="text-sm sm:text-base text-[#c9fbf7]/90 max-w-xl line-clamp-2 drop-shadow-md">
+              <p className="text-sm sm:text-base text-[#cbd5f5]/90 max-w-xl line-clamp-2 drop-shadow-md">
                 Streaming directly from StarCast Media Topeka (@starcastlivemedia). Experience uncut studio conversations,
                 independent music performances, and Kansas culture.
               </p>
@@ -248,7 +248,7 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
               <div className="flex items-center gap-3.5 pt-2 flex-wrap">
                 <Button
                   onClick={() => handleOpenVideo(billboardVideo)}
-                  className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white text-base font-bold px-7 py-6 rounded-xl shadow-[0_0_30px_rgba(234,111,42,0.45)] hover:scale-105 transition-all flex items-center gap-2.5"
+                  className="bg-gradient-to-r from-[#ff5a36] to-[#ea6f2a] hover:opacity-95 text-white text-base font-bold px-7 py-6 rounded-xl shadow-[0_0_30px_rgba(255,90,54,0.4)] hover:scale-105 transition-all flex items-center gap-2.5"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   Watch Episode
@@ -257,15 +257,15 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
                 <Button
                   variant="outline"
                   onClick={() => handleShareVideo(billboardVideo)}
-                  className="border-[#20efe0]/40 bg-[#0c0c3f]/75 hover:bg-[#20efe0]/15 text-[#f5f7ff] text-sm font-semibold px-5 py-6 rounded-xl backdrop-blur-md transition-all flex items-center gap-2"
+                  className="border-white/[0.16] bg-white/[0.06] hover:bg-white/[0.12] text-[#f5f7ff] text-sm font-semibold px-5 py-6 rounded-xl backdrop-blur-md transition-all flex items-center gap-2"
                 >
                   {copiedId === billboardVideo.id ? (
                     <>
-                      <Check className="w-4 h-4 text-green-400" /> Copied Link!
+                      <Check className="w-4 h-4 text-emerald-400" /> Copied Link!
                     </>
                   ) : (
                     <>
-                      <Share2 className="w-4 h-4 text-[#20efe0]" /> Share
+                      <Share2 className="w-4 h-4 text-[#ff8a70]" /> Share
                     </>
                   )}
                 </Button>

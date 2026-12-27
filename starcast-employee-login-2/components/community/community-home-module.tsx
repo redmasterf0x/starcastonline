@@ -40,21 +40,25 @@ export function CommunityHomeModule({ posts }: CommunityHomeModuleProps) {
   const displayPosts = posts.slice(0, 5)
 
   return (
-    <div className="rounded-3xl border border-[#20205a]/80 bg-[#0c0c3f]/85 p-5 sm:p-6 lg:p-7 flex flex-col justify-between shadow-2xl relative overflow-hidden h-full">
-      {/* Cosmic background glow */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-[#ffd166]/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#ea6f2a]/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="rounded-2xl border border-white/[0.09] bg-[#0a0a2e]/85 backdrop-blur-md p-5 sm:p-6 lg:p-7 flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.4)] relative overflow-hidden h-full">
+      {/* Cosmic Violet top accent rim */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#a855f7] via-[#c084fc]/70 to-transparent"
+      />
+      {/* Subtle Cosmic Violet ambient glow */}
+      <div className="absolute top-0 right-0 w-56 h-56 bg-[#a855f7]/12 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative z-10 space-y-5">
         {/* Module Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#20205a]/60 flex-wrap gap-2">
+        <div className="flex items-center justify-between pb-4 border-b border-white/[0.08] flex-wrap gap-2">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#c084fc] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#a855f7]" />
             </span>
             <div>
-              <p className="text-[11px] font-mono font-bold tracking-widest uppercase text-[#ffd166]">
+              <p className="text-[11px] font-mono font-bold tracking-widest uppercase text-[#c084fc]">
                 COMMUNITY LOUNGE // THE DECK
               </p>
               <h3 className="text-xl sm:text-2xl font-black text-[#f5f7ff] tracking-tight">
@@ -65,26 +69,26 @@ export function CommunityHomeModule({ posts }: CommunityHomeModuleProps) {
 
           <Link
             href="/community"
-            className="text-xs text-[#ffd166] hover:text-white transition-colors font-bold flex items-center gap-1 group"
+            className="text-xs text-[#c084fc] hover:text-white transition-colors font-bold flex items-center gap-1 group"
           >
             Enter The DECK <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
 
         {/* Quick Post Prompt CTA */}
-        <div className="rounded-2xl border border-[#ffd166]/30 bg-gradient-to-r from-[#ffd166]/10 via-[#0c0c3f] to-[#ea6f2a]/10 p-3.5 flex items-center justify-between gap-3 shadow-inner">
+        <div className="rounded-2xl border border-[#a855f7]/35 bg-gradient-to-r from-[#a855f7]/12 via-[#0d0a2e] to-[#9333ea]/10 p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-[#ffd166]/20 border border-[#ffd166]/40 flex items-center justify-center text-[#ffd166] shrink-0 font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-[#a855f7]/20 border border-[#a855f7]/45 flex items-center justify-center text-[#d8b4fe] shrink-0 font-bold text-xs">
               ⚡
             </div>
             <p className="text-xs text-[#f5f7ff] truncate">
-              <span className="font-bold text-[#ffd166]">The DECK is live:</span> share thoughts or band reactions!
+              <span className="font-bold text-[#d8b4fe]">The DECK is live:</span> share thoughts or band reactions!
             </p>
           </div>
           <Button
             asChild
             size="sm"
-            className="bg-[#ffd166] hover:bg-[#ffc338] text-black font-black text-xs rounded-xl h-8 px-3 shrink-0 shadow-md"
+            className="bg-gradient-to-r from-[#9333ea] to-[#a855f7] hover:opacity-95 text-white font-bold text-xs rounded-xl h-8 px-3 shrink-0 shadow-md shadow-[#a855f7]/25"
           >
             <Link href="/community?tab=deck">
               Post Now
@@ -99,7 +103,7 @@ export function CommunityHomeModule({ posts }: CommunityHomeModuleProps) {
               <Link
                 key={post.id}
                 href={post.href}
-                className="group block rounded-2xl border border-[#20205a]/70 bg-[#0c0c3f]/60 hover:bg-[#0c0c3f] hover:border-[#ffd166]/60 p-4 transition-all duration-200 shadow-sm hover:shadow-lg"
+                className="group block rounded-2xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] hover:border-[#a855f7]/50 p-4 transition-all duration-200"
               >
                 {/* Author row */}
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -108,15 +112,15 @@ export function CommunityHomeModule({ posts }: CommunityHomeModuleProps) {
                       <img
                         src={post.authorAvatar}
                         alt={post.authorName}
-                        className="w-7 h-7 rounded-full object-cover border border-[#20205a] shrink-0"
+                        className="w-7 h-7 rounded-full object-cover border border-white/[0.12] shrink-0"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-[#20efe0]/20 border border-[#20efe0]/40 flex items-center justify-center text-[#20efe0] font-black text-xs shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-[#a855f7]/20 border border-[#a855f7]/40 flex items-center justify-center text-[#d8b4fe] font-black text-xs shrink-0">
                         {post.authorName.charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#f5f7ff] group-hover:text-[#ffd166] transition-colors truncate">
+                      <p className="text-xs font-bold text-[#f5f7ff] group-hover:text-[#d8b4fe] transition-colors truncate">
                         {post.authorName}
                       </p>
                       {post.authorUsername && (
@@ -131,7 +135,7 @@ export function CommunityHomeModule({ posts }: CommunityHomeModuleProps) {
                     {post.category && (
                       <Badge
                         variant="outline"
-                        className="border-[#ffd166]/40 text-[#ffd166] bg-[#ffd166]/10 text-[10px] font-mono px-2 py-0.2"
+                        className="border-[#a855f7]/45 text-[#d8b4fe] bg-[#a855f7]/15 text-[10px] font-mono px-2 py-0.2"
                       >
                         {post.category}
                       </Badge>

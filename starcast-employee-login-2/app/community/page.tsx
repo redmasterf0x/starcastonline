@@ -668,17 +668,17 @@ export default function CommunityPage() {
       />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 py-6 md:py-10">
-        {/* Hero Section */}
+        {/* Hero Section — Cosmic Violet Identity */}
         <div className="mb-6 md:mb-8">
           <div className="flex items-center gap-3.5 mb-2">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#ea6f2a] to-[#20efe0] p-0.5 flex items-center justify-center shadow-lg shadow-[#ea6f2a]/20">
-              <div className="w-full h-full bg-[#05052d] rounded-[14px] flex items-center justify-center">
-                <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#20efe0]" />
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#9333ea] to-[#c084fc] p-0.5 flex items-center justify-center shadow-lg shadow-[#a855f7]/25">
+              <div className="w-full h-full bg-[#090620] rounded-[14px] flex items-center justify-center">
+                <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#c084fc]" />
               </div>
             </div>
             <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-[#f5f7ff] tracking-tight">Community Hub</h1>
           </div>
-          <p className="text-[#dbe0fb] text-sm sm:text-base max-w-xl leading-relaxed">
+          <p className="text-[#cbd5f5] text-sm sm:text-base max-w-xl leading-relaxed">
             Connect with fellow music fans, share reactions, support local bands, and join the conversation.
           </p>
         </div>
@@ -702,11 +702,11 @@ export default function CommunityPage() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${
                 activeTab === tab.id
-                  ? "bg-[#ea6f2a] text-white shadow-lg shadow-[#ea6f2a]/25"
-                  : "bg-[#0c0c3f]/70 text-[#cbd0f2] hover:bg-[#20205a]/60 hover:text-[#f5f7ff] border border-[#20205a]/60"
+                  ? "bg-gradient-to-r from-[#9333ea] to-[#a855f7] text-white shadow-lg shadow-[#a855f7]/30"
+                  : "bg-[#0a0a2e]/80 text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white border border-white/[0.09]"
               }`}
             >
-              <tab.icon className="w-3.5 h-3.5 text-[#20efe0]" />
+              <tab.icon className={`w-3.5 h-3.5 ${activeTab === tab.id ? "text-white" : "text-[#c084fc]"}`} />
               {tab.label}
               {tab.badge ? (
                 <span className="min-w-4 h-4 px-1 rounded-full bg-white/20 text-[10px] flex items-center justify-center font-bold">
@@ -720,9 +720,9 @@ export default function CommunityPage() {
           {currentUserId && (
             <Link
               href={`/profile/${currentUserId}`}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-[#0c0c3f]/70 text-[#cbd0f2] hover:bg-[#20205a]/60 hover:text-[#f5f7ff] border border-[#20205a]/60 ml-auto"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-[#0a0a2e]/80 text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white border border-white/[0.09] ml-auto"
             >
-              <User className="w-3.5 h-3.5 text-[#20efe0]" />
+              <User className="w-3.5 h-3.5 text-[#c084fc]" />
               Profile
             </Link>
           )}
@@ -755,11 +755,11 @@ export default function CommunityPage() {
                     onClick={() => setActiveTab(st.id)}
                     className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                       activeTab === st.id
-                        ? "bg-[#ea6f2a] text-white shadow-md shadow-[#ea6f2a]/25"
-                        : "text-[#cbd0f2] hover:bg-[#20205a]/50 hover:text-white"
+                        ? "bg-gradient-to-r from-[#9333ea] to-[#a855f7] text-white shadow-md shadow-[#a855f7]/30"
+                        : "text-[#cbd5f5] hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
-                    <st.icon className="w-3.5 h-3.5 text-[#20efe0]" />
+                    <st.icon className={`w-3.5 h-3.5 ${activeTab === st.id ? "text-white" : "text-[#c084fc]"}`} />
                     <span>{st.label}</span>
                   </button>
                 ))}

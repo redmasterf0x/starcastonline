@@ -219,35 +219,37 @@ function MerchCatalog({
 
   return (
     <div className="space-y-10 pb-20">
-      {/* ── HERO BANNER ── */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#20205a]/80 bg-gradient-to-br from-[#0c0c3f] via-[#05051f] to-[#121244] p-8 sm:p-12 shadow-2xl">
-        {/* Glow backdrop elements */}
-        <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-[#ea6f2a]/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-[#20efe0]/15 blur-3xl" />
-        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-[#ffd166]/10 blur-3xl" />
+      {/* ── HERO BANNER — Solar Gold Merch Identity ── */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0c0a24]/88 backdrop-blur-md p-8 sm:p-12 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_56px_rgba(0,0,0,0.45)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#ffd166] via-[#f59e0b]/70 to-transparent"
+        />
+        {/* Single restrained Solar Gold ambient glow */}
+        <div className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#ffd166]/14 blur-3xl" />
 
         <div className="relative z-10 max-w-3xl">
           {/* Dispatch Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#ea6f2a]/40 bg-[#ea6f2a]/10 px-3.5 py-1 text-xs font-mono font-bold tracking-widest text-[#ea6f2a] uppercase shadow-[0_0_15px_rgba(234,111,42,0.2)]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#ffd166]/40 bg-[#ffd166]/10 px-3.5 py-1 text-xs font-mono font-bold tracking-widest text-[#ffd166] uppercase">
             <Sparkles className="h-3.5 w-3.5" />
             <span>OFFICIAL STARCAST STOREFRONT // {shopTitle.toUpperCase()}</span>
           </div>
 
           <h1 className="mt-4 text-3xl font-black tracking-tight text-[#f5f7ff] sm:text-5xl lg:text-6xl">
             StarCast{" "}
-            <span className="bg-gradient-to-r from-[#ea6f2a] via-[#ffd166] to-[#20efe0] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#ffd166] via-[#fbbf24] to-[#f59e0b] bg-clip-text text-transparent">
               Supply Co.
             </span>
           </h1>
 
-          <p className="mt-4 text-base text-[#9a9fc4] sm:text-lg leading-relaxed">
+          <p className="mt-4 text-base text-[#cbd5f5]/85 sm:text-lg leading-relaxed">
             Official StarCast broadcast apparel, snapbacks, hoodies, and cosmic accessories. Add multiple items to your cart or use 1-click Instant Checkout right here on StarCast Online.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Button
               onClick={openCart}
-              className="bg-gradient-to-r from-[#ffd166] to-[#ea6f2a] hover:opacity-95 text-black font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-[#ffd166]/20 gap-2"
+              className="bg-gradient-to-r from-[#ffd166] to-[#f59e0b] hover:opacity-95 text-[#05051f] font-extrabold px-5 py-2.5 rounded-xl shadow-lg shadow-[#ffd166]/25 gap-2"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>View Cart {totalQuantity > 0 ? `(${totalQuantity})` : ""}</span>
@@ -255,17 +257,17 @@ function MerchCatalog({
           </div>
 
           {/* Quick Perks / Trust Signals */}
-          <div className="mt-6 flex flex-wrap gap-4 text-xs font-semibold text-[#c5caea]">
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
-              <ShieldCheck className="h-4 w-4 text-[#20efe0]" />
+          <div className="mt-6 flex flex-wrap gap-3 text-xs font-semibold text-[#cbd5f5]">
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-1.5">
+              <ShieldCheck className="h-4 w-4 text-[#ffd166]" />
               <span>1-Click Instant Checkout</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-1.5">
               <Truck className="h-4 w-4 text-[#ffd166]" />
               <span>Direct Express Delivery</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#20205a] bg-[#05052d]/80 px-3 py-1.5">
-              <RotateCcw className="h-4 w-4 text-[#ea6f2a]" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-1.5">
+              <RotateCcw className="h-4 w-4 text-[#ffd166]" />
               <span>30-Day Free Returns</span>
             </div>
           </div>

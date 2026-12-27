@@ -90,15 +90,15 @@ export function CommunityLeftNav({
 
   return (
     <aside className="hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-24 space-y-4">
-      {/* User Profile Header or Sign-in Prompt */}
+      {/* User Profile Header or Sign-in Prompt — Cosmic Violet Dark Glass */}
       {currentViewer ? (
-        <div className="rounded-2xl border border-[#38bdf8]/25 bg-gradient-to-b from-[#162058]/95 to-[#111845]/95 p-4 shadow-lg">
+        <div className="rounded-2xl border border-[#a855f7]/25 bg-[#0a0a2e]/90 backdrop-blur-md p-4 shadow-lg">
           <div className="flex items-center gap-3">
             <Link
               href={`/profile/${currentViewer.id}`}
-              className="relative w-10 h-10 rounded-full bg-gradient-to-tr from-[#ea6f2a] via-[#ffd166] to-[#20efe0] p-0.5 flex items-center justify-center overflow-hidden shrink-0"
+              className="relative w-10 h-10 rounded-full bg-gradient-to-tr from-[#9333ea] via-[#a855f7] to-[#c084fc] p-0.5 flex items-center justify-center overflow-hidden shrink-0"
             >
-              <div className="w-full h-full rounded-full bg-[#0f1642] flex items-center justify-center overflow-hidden">
+              <div className="w-full h-full rounded-full bg-[#090620] flex items-center justify-center overflow-hidden">
                 {currentViewer.profile_pic ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -117,13 +117,13 @@ export function CommunityLeftNav({
             <div className="flex-1 min-w-0">
               <Link
                 href={`/profile/${currentViewer.id}`}
-                className="font-bold text-white text-sm truncate block hover:text-[#ffd166] transition-colors"
+                className="font-bold text-white text-sm truncate block hover:text-[#d8b4fe] transition-colors"
               >
                 {currentViewer.first_name} {currentViewer.last_name}
               </Link>
               <Link
                 href={`/profile/${currentViewer.id}`}
-                className="text-xs text-[#7dd3fc] hover:text-white inline-flex items-center gap-1 mt-0.5 transition-colors font-medium"
+                className="text-xs text-[#c084fc] hover:text-white inline-flex items-center gap-1 mt-0.5 transition-colors font-medium"
               >
                 <User className="w-3 h-3" /> View Profile
               </Link>
@@ -131,17 +131,17 @@ export function CommunityLeftNav({
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[#38bdf8]/25 bg-gradient-to-b from-[#162058]/95 to-[#111845]/95 p-4 text-center space-y-2.5 shadow-lg">
-          <div className="w-9 h-9 rounded-xl bg-[#ea6f2a]/20 border border-[#ea6f2a]/40 flex items-center justify-center mx-auto text-[#ea6f2a]">
+        <div className="rounded-2xl border border-[#a855f7]/25 bg-[#0a0a2e]/90 backdrop-blur-md p-4 text-center space-y-2.5 shadow-lg">
+          <div className="w-9 h-9 rounded-xl bg-[#a855f7]/20 border border-[#a855f7]/40 flex items-center justify-center mx-auto text-[#c084fc]">
             <Radio className="w-4 h-4" />
           </div>
           <h3 className="font-bold text-white text-sm">Join the Stream</h3>
-          <p className="text-xs text-[#cbd5e1] leading-relaxed">
+          <p className="text-xs text-[#cbd5f5] leading-relaxed">
             Sign in to post to The DECK, comment, and message friends.
           </p>
           <Button
             onClick={() => router.push("/login")}
-            className="w-full bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-semibold rounded-lg h-9 text-xs"
+            className="w-full bg-gradient-to-r from-[#9333ea] to-[#a855f7] hover:opacity-95 text-white font-semibold rounded-lg h-9 text-xs"
           >
             Sign In / Register
           </Button>
@@ -149,7 +149,7 @@ export function CommunityLeftNav({
       )}
 
       {/* Sleek Single-Line Social Stream Nav */}
-      <nav className="rounded-2xl border border-[#38bdf8]/25 bg-gradient-to-b from-[#162058]/90 to-[#111845]/90 p-2 space-y-1 shadow-lg">
+      <nav className="rounded-2xl border border-white/[0.09] bg-[#0a0a2e]/90 backdrop-blur-md p-2 space-y-1 shadow-lg">
         {navItems.map((item) => {
           const isActive = activeTab === item.id
           const Icon = item.icon
@@ -159,14 +159,14 @@ export function CommunityLeftNav({
               onClick={() => onSelectTab(item.id)}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-[13px] font-semibold transition-all group ${
                 isActive
-                  ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white font-bold shadow-md shadow-[#ea6f2a]/25"
-                  : "text-[#e2e8f0] hover:bg-white/[0.1] hover:text-white"
+                  ? "bg-gradient-to-r from-[#9333ea] to-[#a855f7] text-white font-bold shadow-md shadow-[#a855f7]/30"
+                  : "text-[#cbd5f5] hover:bg-white/[0.07] hover:text-white"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Icon
                   className={`w-4 h-4 shrink-0 transition-colors ${
-                    isActive ? "text-white" : "text-[#38bdf8] group-hover:text-[#20efe0]"
+                    isActive ? "text-white" : "text-[#c084fc]/80 group-hover:text-[#c084fc]"
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -175,7 +175,7 @@ export function CommunityLeftNav({
               {item.badge > 0 && (
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 leading-none ${
-                    isActive ? "bg-white text-[#ea6f2a]" : "bg-[#ea6f2a] text-white"
+                    isActive ? "bg-white text-[#9333ea]" : "bg-[#a855f7] text-white"
                   }`}
                 >
                   {item.badge}

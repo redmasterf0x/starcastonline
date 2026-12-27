@@ -389,8 +389,12 @@ export function EventBuyClient({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Flyer + Event Info */}
-          <div className="lg:col-span-7 rounded-2xl border border-white/[0.09] bg-[#0a0a2e]/85 backdrop-blur-md overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.4)]">
+          {/* Left: Flyer + Event Info — Top City Tickets Magenta/Cyan Rim */}
+          <div className="relative lg:col-span-7 rounded-2xl border border-white/[0.09] bg-[#0a0a2e]/85 backdrop-blur-md overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.4)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none h-1 w-full bg-gradient-to-r from-[#2de2e6] via-[#e843d5] to-[#ebd067]"
+            />
             {event.flyerUrl ? (
               <div className="w-full max-h-[420px] bg-[#05052d] overflow-hidden border-b border-[#20205a]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -554,11 +558,15 @@ export function EventBuyClient({
             </div>
           </div>
 
-          {/* Right: Ticket Checkout / Claim Card */}
+          {/* Right: Ticket Checkout / Claim Card — Top City Tickets Neon Rim */}
           <div
             id="ticket-checkout-card"
-            className="lg:col-span-5 rounded-2xl border border-[#20efe0]/30 bg-[#0a0a2e]/90 backdrop-blur-md p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.45)] space-y-5 sticky top-24 scroll-mt-24"
+            className="relative overflow-hidden lg:col-span-5 rounded-2xl border border-[#e843d5]/30 bg-[#0a0a2e]/90 backdrop-blur-md p-6 sm:p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_rgba(0,0,0,0.45)] space-y-5 sticky top-24 scroll-mt-24"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#e843d5] via-[#2de2e6] to-[#ebd067]"
+            />
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#20205a]/70">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

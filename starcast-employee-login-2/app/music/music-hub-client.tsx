@@ -485,21 +485,20 @@ export function MusicHubClient({
     <div className="min-h-screen bg-[#05051f] text-[#f5f7ff] flex flex-col selection:bg-[#ea6f2a] selection:text-white pb-24">
       <ResponsiveHeader currentPage="/music" />
 
-      {/* ── HERO BANNER ── */}
-      <section className="relative overflow-hidden border-b border-[#20205a]/60 bg-gradient-to-b from-[#0c0c3f] via-[#080829] to-[#05051f] py-10 sm:py-14 px-4 sm:px-6">
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#ea6f2a]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-[#20efe0]/15 rounded-full blur-3xl pointer-events-none" />
+      {/* ── HERO BANNER — Electric Cyan Music Identity ── */}
+      <section className="relative overflow-hidden border-b border-white/[0.08] bg-gradient-to-b from-[#061528] via-[#070a24] to-[#05051f] py-10 sm:py-14 px-4 sm:px-6">
+        <div className="absolute -top-20 left-1/3 w-[420px] h-[280px] bg-[#20efe0]/14 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="max-w-2xl space-y-4 text-center md:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#20efe0]/10 border border-[#20efe0]/30 text-xs font-mono text-[#20efe0]">
-              <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#20efe0]/10 border border-[#20efe0]/35 text-xs font-mono font-bold text-[#20efe0]">
+              <Radio className="w-3.5 h-3.5 text-[#20efe0] animate-pulse" />
               <span>STARCAST MUSIC // ARTISTS, BANDS, PRODUCERS &amp; DJS</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[#f5f7ff] tracking-tight leading-tight">
               Songs, Albums &amp;{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ea6f2a] via-[#ffd166] to-[#20efe0]">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#20efe0] to-[#67e8f9]">
                 Artist Pages
               </span>
             </h1>
@@ -517,7 +516,7 @@ export function MusicHubClient({
                   }
                   setUploadSongOpen(true)
                 }}
-                className="bg-gradient-to-r from-[#ea6f2a] to-[#bc3f00] hover:opacity-90 text-white font-bold h-11 px-5 rounded-2xl shadow-xl shadow-[#ea6f2a]/25 cursor-pointer"
+                className="bg-[#20efe0] hover:bg-[#19d6c8] text-[#05051f] font-extrabold h-11 px-5 rounded-2xl shadow-xl shadow-[#20efe0]/25 cursor-pointer"
               >
                 <Upload className="w-4 h-4 mr-2" /> Upload Song / Track
               </Button>
@@ -526,10 +525,10 @@ export function MusicHubClient({
                 <Button
                   asChild
                   variant="outline"
-                  className="border-[#20efe0]/40 bg-[#0c0c3f]/60 text-[#20efe0] hover:bg-[#20efe0]/15 h-11 px-5 rounded-2xl font-semibold"
+                  className="border-white/[0.14] bg-white/[0.05] text-[#f5f7ff] hover:bg-white/[0.1] hover:border-[#20efe0]/50 h-11 px-5 rounded-2xl font-semibold"
                 >
                   <Link href={`/bands/${userOwnedBand.slug}`}>
-                    <User className="w-4 h-4 mr-2" /> My {getActPageLabel(userOwnedBand.type)} ({userOwnedBand.name})
+                    <User className="w-4 h-4 mr-2 text-[#20efe0]" /> My {getActPageLabel(userOwnedBand.type)} ({userOwnedBand.name})
                   </Link>
                 </Button>
               ) : (
@@ -542,7 +541,7 @@ export function MusicHubClient({
                     }
                     setCreatePageOpen(true)
                   }}
-                  className="border-[#20efe0]/40 bg-[#0c0c3f]/60 text-[#20efe0] hover:bg-[#20efe0]/15 h-11 px-5 rounded-2xl font-semibold cursor-pointer"
+                  className="border-white/[0.14] bg-white/[0.05] text-[#f5f7ff] hover:bg-white/[0.1] hover:border-[#20efe0]/50 h-11 px-5 rounded-2xl font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4 mr-2" /> Create Artist / Band / Producer / DJ Page
                 </Button>

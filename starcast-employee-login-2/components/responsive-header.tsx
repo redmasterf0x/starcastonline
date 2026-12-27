@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth-client"
 import { getMyProfile } from "@/app/actions/profile"
 import { getUnreadNotificationCount } from "@/app/actions/notifications"
 import { useInsideAppShell } from "@/components/navigation/app-shell"
+import { getRouteTheme, isRouteLinkActive } from "@/lib/route-theme"
 
 interface ResponsiveHeaderProps {
   currentPage?: string
@@ -43,11 +44,8 @@ export function ResponsiveHeader({
     return null
   }
 
-  const activePath = pathname || currentPage || ""
-  const isTopCityTicketsTheme =
-    activePath === "/tickets" ||
-    activePath.startsWith("/events/") ||
-    (activePath.startsWith("/tickets/") && !activePath.startsWith("/tickets/seller-central"))
+  const activePath = pathname || currentPage || "/"
+  const routeTheme = getRouteTheme(activePath)
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [loggedIn, setLoggedIn] = useState(isLoggedInProp ?? false)
@@ -152,19 +150,13 @@ export function ResponsiveHeader({
 
   return (
     <header
-      className={`sticky top-0 z-50 backdrop-blur-xl w-full max-w-full overflow-x-clip transition-colors duration-300 ${
-        isTopCityTicketsTheme
-          ? "bg-[#08051c]/88 shadow-[0_8px_32px_rgba(0,0,0,0.5),0_2px_20px_rgba(232,69,214,0.16)]"
-          : "bg-[#05051f]/82 shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
-      }`}
+      className={`sticky top-0 z-50 backdrop-blur-xl w-full max-w-full overflow-x-clip transition-colors duration-300 ${routeTheme.headerBg}`}
     >
-      {/* Subtle 2026 ambient top-bar tint for Top City Tickets */}
-      {isTopCityTicketsTheme && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#e845d6]/14 via-transparent to-[#20efe0]/14"
-        />
-      )}
+      {/* Subtle 2026 route-coordinated ambient top-bar wash */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 transition-all duration-300 ${routeTheme.ambientOverlay}`}
+      />
       <div className="relative mx-auto max-w-7xl px-3 sm:px-6">
         <div className="flex h-16 sm:h-[72px] items-center justify-between gap-2 sm:gap-4 w-full">
           {/* Left section: StarCast Logo */}
@@ -196,30 +188,28 @@ export function ResponsiveHeader({
             </Link>
           </div>
 
-          {/* Desktop Navigation (Refined Dark Cosmic Glass pill bar) */}
+          {/* Desktop Navigation (Refined Dark Cosmic Glass pill bar with route-coordinated active accent) */}
           <nav className="hidden items-center gap-1 rounded-full border border-white/[0.09] bg-white/[0.04] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md lg:flex">
-            {desktopNavLinks.map(
-              (link) =>
-                link.show && (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
-                      currentPage === link.href || activePath === link.href
-                        ? isTopCityTicketsTheme
-                          ? "bg-gradient-to-r from-[#e845d6] to-[#20efe0] text-[#05051f] shadow-md font-extrabold"
-                          : "bg-[#ea6f2a] text-white shadow-sm shadow-[#ea6f2a]/30 font-bold"
-                        : link.label === "Merch"
-                          ? "text-[#ffd166] font-semibold hover:bg-white/[0.08] hover:text-white"
-                          : "text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                )
-            )}
+            {desktopNavLinks.map((link) => {
+              if (!link.show) return null
+              const isActive = isRouteLinkActive(activePath, link.href)
+              const linkTheme = getRouteTheme(link.href)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  target={link.external ? "_blank" : undefined}
+                  rel={link.external ? "noopener noreferrer" : undefined}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+                    isActive
+                      ? linkTheme.navActiveClass
+                      : "text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
           </nav>
 
           {/* Auth buttons */}
@@ -272,43 +262,41 @@ export function ResponsiveHeader({
         </div>
       </div>
 
-      {/* Razor-sharp 1px bottom specular rim */}
+      {/* Razor-sharp 1px route-coordinated bottom specular rim */}
       <div
         aria-hidden="true"
-        className={`h-px w-full ${
-          isTopCityTicketsTheme
-            ? "bg-gradient-to-r from-[#e845d6]/80 via-[#ffd166]/45 to-[#20efe0]/80"
-            : "bg-gradient-to-r from-transparent via-[#20efe0]/35 to-transparent"
-        }`}
+        className={`h-px w-full transition-all duration-300 ${routeTheme.rimGradient}`}
       />
 
         {/* Mobile menu (Comprehensive on mobile) */}
         {mobileMenuOpen && (
           <div className="flex flex-col gap-1.5 border-t border-white/[0.08] bg-[#070720]/96 px-4 py-4 shadow-2xl backdrop-blur-xl lg:hidden max-h-[80vh] overflow-y-auto">
-            {mobileNavLinks.map(
-              (link) =>
-                link.show && (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`text-sm font-medium py-2.5 px-3 rounded-xl transition-colors flex items-center justify-between ${
-                      activePath === link.href || currentPage === link.href
-                        ? "bg-[#ea6f2a]/20 text-[#ffd166] border border-[#ea6f2a]/35 font-bold"
-                        : "text-[#d4d8ee] hover:bg-white/[0.07] hover:text-white"
-                    }`}
-                  >
-                    <span>{link.label}</span>
-                    {link.href === "/dashboard" && unreadNotifs > 0 && (
-                      <span className="min-w-4 h-4 px-1 rounded-full bg-[#ea6f2a] text-white text-[10px] font-bold flex items-center justify-center">
-                        {unreadNotifs}
-                      </span>
-                    )}
-                  </Link>
-                )
-            )}
+            {mobileNavLinks.map((link) => {
+              if (!link.show) return null
+              const isActive = isRouteLinkActive(activePath, link.href)
+              const linkTheme = getRouteTheme(link.href)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  target={link.external ? "_blank" : undefined}
+                  rel={link.external ? "noopener noreferrer" : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`text-sm font-medium py-2.5 px-3 rounded-xl transition-colors flex items-center justify-between ${
+                    isActive
+                      ? linkTheme.mobileActiveClass
+                      : "text-[#d4d8ee] hover:bg-white/[0.07] hover:text-white"
+                  }`}
+                >
+                  <span>{link.label}</span>
+                  {link.href === "/dashboard" && unreadNotifs > 0 && (
+                    <span className="min-w-4 h-4 px-1 rounded-full bg-[#ea6f2a] text-white text-[10px] font-bold flex items-center justify-center">
+                      {unreadNotifs}
+                    </span>
+                  )}
+                </Link>
+              )
+            })}
             <div className="pt-3 mt-1 border-t border-white/[0.08]">
               {loggedIn ? (
                 <Button
