@@ -656,17 +656,17 @@ export function MusicHubClient({
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${isActive
-                      ? "bg-gradient-to-r from-[#ea6f2a] to-[#bc3f00] text-white shadow-lg shadow-[#ea6f2a]/20"
-                      : "bg-[#0c0c3f] text-[#9a9fc4] border border-[#20205a] hover:text-[#f5f7ff] hover:border-[#20efe0]/40"
+                      ? "bg-[#20efe0] text-[#05051f] font-extrabold shadow-lg shadow-[#20efe0]/25"
+                      : "bg-[#0a0a2e]/85 text-[#9a9fc4] border border-white/[0.1] hover:text-[#f5f7ff] hover:border-[#20efe0]/40"
                     }`}
                 >
                   <Icon className="w-4 h-4" />
                   <span>{tab.label}</span>
-                  {tab.id === "all" && <Badge className="ml-1 bg-black/40 text-[10px]">{tracks.length}</Badge>}
-                  {tab.id === "artists" && <Badge className="ml-1 bg-black/40 text-[10px]">{bands.length}</Badge>}
-                  {tab.id === "albums" && <Badge className="ml-1 bg-black/40 text-[10px]">{albums.length}</Badge>}
+                  {tab.id === "all" && <Badge className={`ml-1 text-[10px] ${isActive ? "bg-[#05051f]/20 text-[#05051f]" : "bg-black/40 text-[#cbd5f5]"}`}>{tracks.length}</Badge>}
+                  {tab.id === "artists" && <Badge className={`ml-1 text-[10px] ${isActive ? "bg-[#05051f]/20 text-[#05051f]" : "bg-black/40 text-[#cbd5f5]"}`}>{bands.length}</Badge>}
+                  {tab.id === "albums" && <Badge className={`ml-1 text-[10px] ${isActive ? "bg-[#05051f]/20 text-[#05051f]" : "bg-black/40 text-[#cbd5f5]"}`}>{albums.length}</Badge>}
                   {tab.id === "producers" && (
-                    <Badge className="ml-1 bg-black/40 text-[10px]">
+                    <Badge className={`ml-1 text-[10px] ${isActive ? "bg-[#05051f]/20 text-[#05051f]" : "bg-black/40 text-[#cbd5f5]"}`}>
                       {tracks.filter((t) => Boolean(t.producer)).length}
                     </Badge>
                   )}

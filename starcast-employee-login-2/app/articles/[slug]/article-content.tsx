@@ -23,6 +23,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { extractPastedText, pasteIntoField } from "@/lib/paste-formatting"
+import { ArticleBodyRenderer } from "@/components/articles/article-body-renderer"
+import { ArticleRichEditor } from "@/components/articles/article-rich-editor"
 
 interface Article {
   id: string
@@ -444,10 +446,10 @@ export default function ArticleContent() {
           </div>
         )}
 
-        {/* Article Content */}
-        <div className="prose prose-invert prose-lg max-w-none">
-          <p className="text-[#f5f7ff] whitespace-pre-wrap leading-relaxed">{article.content}</p>
-        </div>
+        {/* Article Content — Rich Editorial Renderer */}
+        <article className="max-w-none">
+          <ArticleBodyRenderer content={article.content} />
+        </article>
 
         {/* Gated Interaction Bar */}
         <div className="mt-10 pt-6 border-t border-[#20205a] flex flex-wrap items-center gap-3">
@@ -495,11 +497,11 @@ export default function ArticleContent() {
         </div>
       </div>
 
-      {/* Edit Dialog */}
+      {/* Edit Dialog — Upgraded Editorial Writer */}
       <Dialog open={editDialog} onOpenChange={setEditDialog}>
-        <DialogContent className="bg-[#05052d] border-[#20205a] max-w-2xl w-full flex flex-col max-h-[90vh] p-0">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-[#20205a] flex-shrink-0">
-            <DialogTitle className="text-[#f5f7ff]">Edit Article</DialogTitle>
+        <DialogContent className="bg-[#070724] border-white/[0.12] w-[96vw] max-w-4xl flex flex-col max-h-[92vh] p-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-white/[0.08] flex-shrink-0">
+            <DialogTitle className="text-[#f5f7ff] font-bold">Edit Article</DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             <div>
@@ -507,31 +509,31 @@ export default function ArticleContent() {
               <Input
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
-                className="bg-[#0c0c3f] border-[#20205a] text-[#f5f7ff] mt-1"
+                className="bg-[#0a0a2e] border-white/[0.12] text-[#f5f7ff] mt-1"
               />
             </div>
             <div>
-              <Label className="text-[#9a9fc4]">Content</Label>
-              <Textarea
+              <Label className="text-[#9a9fc4] mb-1.5 block">Content</Label>
+              <ArticleRichEditor
+                id="edit-article-content"
                 value={editContent}
-                onChange={(e) => setEditContent(e.target.value)}
+                onChange={setEditContent}
                 onPaste={handleEditContentPaste}
-                rows={18}
-                className="bg-[#0c0c3f] border-[#20205a] text-[#f5f7ff] mt-1 resize-none"
+                minHeightClass="min-h-[360px]"
               />
             </div>
           </div>
-          <DialogFooter className="px-6 py-4 border-t border-[#20205a] flex-shrink-0 bg-[#05052d]">
+          <DialogFooter className="px-6 py-4 border-t border-white/[0.08] flex-shrink-0 bg-[#05051f]">
             <Button
               onClick={() => setEditDialog(false)}
               variant="outline"
-              className="border-[#20205a] text-[#9a9fc4] hover:bg-[#20205a]/20 bg-transparent"
+              className="border-white/[0.12] text-[#9a9fc4] hover:bg-white/[0.08] bg-transparent"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSaveEdit}
-              className="bg-[#ea6f2a] hover:bg-[#f2a04a] text-[#f5f7ff]"
+              className="bg-[#22b573] hover:bg-[#1ca266] text-[#05051f] font-extrabold"
             >
               Save Changes
             </Button>

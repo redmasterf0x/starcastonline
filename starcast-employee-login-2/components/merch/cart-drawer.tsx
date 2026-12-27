@@ -215,7 +215,7 @@ export function CartFloatingButton() {
   return (
     <button
       onClick={openCart}
-      className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#ea6f2a] to-[#f7803b] text-white font-bold shadow-[0_0_25px_rgba(234,111,42,0.4)] hover:scale-105 active:scale-95 transition-all"
+      className="fixed bottom-6 lg:bottom-20 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-[#ffd166] to-[#f59e0b] text-[#05051f] font-extrabold shadow-[0_0_25px_rgba(255,209,102,0.35)] hover:scale-105 active:scale-95 transition-all"
       aria-label="Open cart"
     >
       <ShoppingBag className="w-5 h-5" />

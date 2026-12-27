@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { extractPastedText, pasteIntoField } from "@/lib/paste-formatting"
+import { ArticleRichEditor } from "@/components/articles/article-rich-editor"
 
 interface Article {
   id: string
@@ -393,17 +394,15 @@ export default function ArticlesPage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="content" className="text-[#f5f7ff]">Article Content</Label>
-                      <Textarea
+                      <ArticleRichEditor
                         id="content"
                         value={content}
-                        onChange={(e) => setContent(e.target.value)}
+                        onChange={setContent}
                         onPaste={handleContentPaste}
-                        placeholder="Write your article content here..."
-                        className="bg-[#05052d] border-[#20205a] text-[#f5f7ff] min-h-[300px] leading-relaxed"
                       />
                     </div>
                     {isAdmin && (
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-[#05052d] border border-[#20205a]">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-[#05052d] border border-white/[0.1]">
                         <div>
                           <p className="text-sm font-semibold text-[#f5f7ff]">Publish Immediately</p>
                           <p className="text-xs text-[#9a9fc4]">Make article live on public feed immediately</p>
@@ -413,14 +412,14 @@ export default function ArticlesPage() {
                           id="publishDirectly"
                           checked={publishDirectly}
                           onChange={(e) => setPublishDirectly(e.target.checked)}
-                          className="w-5 h-5 accent-[#ea6f2a] rounded cursor-pointer"
+                          className="w-5 h-5 accent-[#22b573] rounded cursor-pointer"
                         />
                       </div>
                     )}
                     <Button
                       onClick={handleSaveArticle}
                       disabled={!title.trim() || !content.trim() || saving}
-                      className="w-full bg-gradient-to-r from-[#ea6f2a] to-[#bc3f00] hover:from-[#bc3f00] hover:to-[#bc3f00] text-[#f5f7ff] font-semibold py-3"
+                      className="w-full bg-gradient-to-r from-[#22b573] to-[#16a34a] hover:opacity-95 text-[#05051f] font-extrabold py-3 shadow-lg shadow-[#22b573]/25"
                     >
                       {saving ? "Processing..." : isAdmin && publishDirectly ? "Publish Article Now" : "Submit for Admin Review"}
                     </Button>
@@ -440,19 +439,19 @@ export default function ArticlesPage() {
               placeholder="Search articles..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-12 bg-[#0c0c3f]/60 border-[#20205a]/50 text-[#f5f7ff] placeholder:text-[#9a9fc4]/70 pl-11 pr-4 rounded-xl focus:border-[#ea6f2a]/50 focus-visible:ring-[#ea6f2a]/20"
+              className="h-12 bg-[#0a0a2e]/80 border-white/[0.1] text-[#f5f7ff] placeholder:text-[#9a9fc4]/70 pl-11 pr-4 rounded-xl focus:border-[#22b573]/60 focus-visible:ring-[#22b573]/25"
             />
           </div>
 
-          {/* Filter Tabs */}
+          {/* Filter Tabs — Editorial Emerald */}
           <div className="flex flex-wrap items-center gap-2 mt-6">
             <button
               type="button"
               onClick={() => setArticleTab("all")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                 articleTab === "all"
-                  ? "bg-[#ea6f2a] text-white shadow-[0_0_12px_rgba(234,111,42,0.4)]"
-                  : "bg-[#0c0c3f]/80 text-[#9a9fc4] border border-[#20205a]/60 hover:text-[#f5f7ff]"
+                  ? "bg-[#22b573] text-[#05051f] shadow-[0_0_14px_rgba(34,181,115,0.4)] font-extrabold"
+                  : "bg-[#0a0a2e]/80 text-[#9a9fc4] border border-white/[0.1] hover:text-[#f5f7ff]"
               }`}
             >
               All Published
@@ -461,10 +460,10 @@ export default function ArticlesPage() {
               <button
                 type="button"
                 onClick={() => setArticleTab("mine")}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                   articleTab === "mine"
-                    ? "bg-[#ea6f2a] text-white shadow-[0_0_12px_rgba(234,111,42,0.4)]"
-                    : "bg-[#0c0c3f]/80 text-[#9a9fc4] border border-[#20205a]/60 hover:text-[#f5f7ff]"
+                    ? "bg-[#22b573] text-[#05051f] shadow-[0_0_14px_rgba(34,181,115,0.4)] font-extrabold"
+                    : "bg-[#0a0a2e]/80 text-[#9a9fc4] border border-white/[0.1] hover:text-[#f5f7ff]"
                 }`}
               >
                 My Articles

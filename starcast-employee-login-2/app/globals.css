@@ -277,6 +277,15 @@
   border-radius: 999px;
 }
 
+/* Hide native scrollbar cleanly (used on horizontal filter pill bars) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Smooth right panel page transition on desktop */
 @keyframes rightPanelFadeSlide {
   0% {
