@@ -1442,18 +1442,19 @@ export function SellerCentralClient({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label htmlFor="sc-price" className="text-xs text-[#9a9fc4]">
-                  Price ($ USD, 0 = Free)
+                  Price ($ USD, $0–$50 Max)
                 </Label>
                 <Input
                   id="sc-price"
                   type="number"
                   min="0"
+                  max="50"
                   step="0.50"
                   value={(form.priceCents / 100).toString()}
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      priceCents: Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100)),
+                      priceCents: Math.min(5000, Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100))),
                     })
                   }
                   className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff]"
@@ -1524,18 +1525,19 @@ export function SellerCentralClient({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <Label htmlFor="sc-vip-price" className="text-xs text-[#ffd166]">
-                          VIP Price ($ USD) *
+                          VIP Price ($ USD, $50 Max) *
                         </Label>
                         <Input
                           id="sc-vip-price"
                           type="number"
                           min="0"
+                          max="50"
                           step="0.50"
                           value={(form.vipPriceCents / 100).toString()}
                           onChange={(e) =>
                             setForm({
                               ...form,
-                              vipPriceCents: Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100)),
+                              vipPriceCents: Math.min(5000, Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100))),
                             })
                           }
                           className="mt-1 border-[#ffd166]/40 bg-[#05052d] text-[#f5f7ff]"

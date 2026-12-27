@@ -105,7 +105,7 @@ export function SellerOnboardingSlideshow({
                   Selling tickets to an event? Stop getting crushed by outrageous fees.
                 </h2>
                 <p className="text-xs sm:text-sm text-[#cbd0f2] leading-relaxed">
-                  Big ticketing sites bury you and your fans in flat per-ticket surcharges plus service &amp; processing fees. On Eventbrite, you practically have to sell a <strong className="text-[#ffd166]">$100 ticket</strong> just to get their cut near 8%&ndash;12% &mdash; on normal $10&ndash;$20 local show tickets, they swallow <strong className="text-red-300">15% to 35%+</strong>!
+                  Big ticketing sites bury you and your fans in flat per-ticket surcharges plus service &amp; processing fees. On normal $10&ndash;$20 local show tickets, they swallow <strong className="text-red-300">15% to 35%+</strong> &mdash; and even at our <strong className="text-[#ffd166]">$50 max ticket price</strong>, Eventbrite &amp; StubHub still take more than Top City Tickets!
                 </p>
               </div>
 
@@ -115,7 +115,7 @@ export function SellerOnboardingSlideshow({
                   <span>Platform</span>
                   <span className="text-center">$10 Ticket</span>
                   <span className="text-center">$20 Ticket</span>
-                  <span className="text-center">$100 Ticket</span>
+                  <span className="text-center">$50 Max</span>
                 </div>
 
                 {/* Eventbrite */}
@@ -133,8 +133,8 @@ export function SellerOnboardingSlideshow({
                     <p className="text-[10px] text-red-300/80">15.6% gone</p>
                   </div>
                   <div className="text-center">
-                    <p className="font-mono font-bold text-amber-300">$8.39</p>
-                    <p className="text-[10px] text-amber-200/80">8.4% gone</p>
+                    <p className="font-mono font-bold text-amber-300">$5.09</p>
+                    <p className="text-[10px] text-amber-200/80">10.2% gone</p>
                   </div>
                 </div>
 
@@ -153,7 +153,7 @@ export function SellerOnboardingSlideshow({
                     <p className="text-[10px] text-red-300/80">30%+ total</p>
                   </div>
                   <div className="text-center">
-                    <p className="font-mono font-bold text-red-400">$25&ndash;$35</p>
+                    <p className="font-mono font-bold text-red-400">$12.50&ndash;$17.50</p>
                     <p className="text-[10px] text-red-300/80">25&ndash;35% total</p>
                   </div>
                 </div>
@@ -173,14 +173,14 @@ export function SellerOnboardingSlideshow({
                     <p className="text-[10px] text-emerald-300 font-semibold">Keep $18.00</p>
                   </div>
                   <div className="text-center">
-                    <p className="font-mono font-black text-[#20efe0]">$10.00</p>
-                    <p className="text-[10px] text-emerald-300 font-semibold">Keep $90.00</p>
+                    <p className="font-mono font-black text-[#20efe0]">$5.00</p>
+                    <p className="text-[10px] text-emerald-300 font-semibold">Keep $45.00</p>
                   </div>
                 </div>
               </div>
 
               <p className="text-[11px] text-[#9a9fc4] leading-relaxed">
-                *Published U.S. standard rates. Plus on <strong className="text-white">Top City Tickets</strong>, Door Cash &amp; In-Person Door Card sales have a <strong className="text-[#20efe0]">$0 StarCast fee</strong>!
+                *Published U.S. standard rates. Tickets on <strong className="text-white">Top City Tickets</strong> are capped at <strong className="text-[#ffd166]">$50 max</strong> to keep local shows affordable &mdash; and Door Cash &amp; In-Person Door Card sales have a <strong className="text-[#20efe0]">$0 StarCast fee</strong>!
               </p>
             </div>
           )}

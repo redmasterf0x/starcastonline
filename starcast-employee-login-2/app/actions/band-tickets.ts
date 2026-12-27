@@ -458,6 +458,12 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
         error: "Ticket price must be Free ($0.00) or at least $0.50 USD (Stripe minimum).",
       }
     }
+    if (priceCents > 5000) {
+      return {
+        success: false,
+        error: "Ticket price cannot exceed $50.00 USD.",
+      }
+    }
     const fallbackSellerName =
       viewerProfile?.sellerOrganizerName?.trim() ||
       `${viewerProfile?.firstName || ""} ${viewerProfile?.lastName || ""}`.trim() ||
@@ -522,6 +528,12 @@ export async function createBandEvent(bandId: string | null, input: CreateEventI
       return {
         success: false,
         error: "VIP ticket price must be Free ($0.00) or at least $0.50 USD.",
+      }
+    }
+    if (vipEnabled && vipPriceCents > 5000) {
+      return {
+        success: false,
+        error: "VIP ticket price cannot exceed $50.00 USD.",
       }
     }
     const vipTableBarService = vipEnabled ? input.vipTableBarService !== false : false
@@ -709,6 +721,12 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
         error: "Ticket price must be Free ($0.00) or at least $0.50 USD.",
       }
     }
+    if (nextPriceCents > 5000) {
+      return {
+        success: false,
+        error: "Ticket price cannot exceed $50.00 USD.",
+      }
+    }
 
     if (hasSoldTickets && nextPriceCents !== event.priceCents) {
       return {
@@ -799,6 +817,18 @@ export async function updateBandEvent(eventId: string, input: UpdateEventInput) 
       if (vipEnabled) {
         if (input.vipPriceCents !== undefined) {
           const candidateVipPrice = Math.max(0, Math.round(input.vipPriceCents))
+          if (candidateVipPrice > 0 && candidateVipPrice < 50) {
+            return {
+              success: false,
+              error: "VIP ticket price must be Free ($0.00) or at least $0.50 USD.",
+            }
+          }
+          if (candidateVipPrice > 5000) {
+            return {
+              success: false,
+              error: "VIP ticket price cannot exceed $50.00 USD.",
+            }
+          }
           if (vipSoldCount > 0 && candidateVipPrice !== event.vipPriceCents) {
             return {
               success: false,

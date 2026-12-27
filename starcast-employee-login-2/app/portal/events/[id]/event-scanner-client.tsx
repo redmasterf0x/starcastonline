@@ -497,31 +497,31 @@ export function EventScannerClient({
     if (!initialDoorCardSession) return
     let cancelled = false
     setDoorPaymentMode("in_person_card")
-    ;(async () => {
-      const res = await verifyAndFulfillDoorCardSale(initialDoorCardSession)
-      if (cancelled) return
-      if (typeof window !== "undefined") {
-        window.history.replaceState({}, "", window.location.pathname)
-      }
-      if (res.success && res.paid) {
-        playScanSound(true)
-        const firstNum = res.tickets?.[0]?.ticketNumber || 1
-        setScanPopup({
-          ticketNumber: firstNum,
-          holderName: `${res.guestName || "Door Card Guest"} (${res.quantity || 1}x In-Person Card)`,
-          eventTitle: event.title,
-          ticketTier: "general",
-        })
-        setCashMsg({
-          type: "ok",
-          text: `In-person card paid & checked in (${res.quantity || 1}x — $${((res.totalCents || 0) / 100).toFixed(2)})`,
-          orderId: res.orderId,
-        })
-        await refreshData()
-      } else if (res.error) {
-        setCashMsg({ type: "err", text: res.error })
-      }
-    })()
+      ; (async () => {
+        const res = await verifyAndFulfillDoorCardSale(initialDoorCardSession)
+        if (cancelled) return
+        if (typeof window !== "undefined") {
+          window.history.replaceState({}, "", window.location.pathname)
+        }
+        if (res.success && res.paid) {
+          playScanSound(true)
+          const firstNum = res.tickets?.[0]?.ticketNumber || 1
+          setScanPopup({
+            ticketNumber: firstNum,
+            holderName: `${res.guestName || "Door Card Guest"} (${res.quantity || 1}x In-Person Card)`,
+            eventTitle: event.title,
+            ticketTier: "general",
+          })
+          setCashMsg({
+            type: "ok",
+            text: `In-person card paid & checked in (${res.quantity || 1}x — $${((res.totalCents || 0) / 100).toFixed(2)})`,
+            orderId: res.orderId,
+          })
+          await refreshData()
+        } else if (res.error) {
+          setCashMsg({ type: "err", text: res.error })
+        }
+      })()
     return () => {
       cancelled = true
     }
@@ -872,10 +872,10 @@ export function EventScannerClient({
           {scanResult && (
             <div
               className={`p-4 rounded-2xl border flex items-center gap-3 text-sm font-bold ${scanResult.type === "valid"
-                  ? "bg-emerald-950/50 border-emerald-500 text-emerald-200"
-                  : scanResult.type === "used"
-                    ? "bg-amber-950/50 border-amber-500 text-amber-200"
-                    : "bg-red-950/50 border-red-500 text-red-200"
+                ? "bg-emerald-950/50 border-emerald-500 text-emerald-200"
+                : scanResult.type === "used"
+                  ? "bg-amber-950/50 border-amber-500 text-amber-200"
+                  : "bg-red-950/50 border-red-500 text-red-200"
                 }`}
             >
               {scanResult.type === "valid" ? (
@@ -946,11 +946,10 @@ export function EventScannerClient({
                 setDoorPaymentMode("cash")
                 setCashMsg(null)
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-                doorPaymentMode === "cash"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${doorPaymentMode === "cash"
                   ? "bg-emerald-500 text-[#05051f] shadow-md"
                   : "text-[#9a9fc4] hover:text-white"
-              }`}
+                }`}
             >
               <Banknote className="w-3.5 h-3.5" />
               Door Cash
@@ -961,11 +960,10 @@ export function EventScannerClient({
                 setDoorPaymentMode("in_person_card")
                 setCashMsg(null)
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-                doorPaymentMode === "in_person_card"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${doorPaymentMode === "in_person_card"
                   ? "bg-[#20efe0] text-[#05051f] shadow-md"
                   : "text-[#9a9fc4] hover:text-white"
-              }`}
+                }`}
             >
               <CreditCard className="w-3.5 h-3.5" />
               In-Person Credit Card
@@ -1085,11 +1083,10 @@ export function EventScannerClient({
 
           {cashMsg && (
             <div
-              className={`p-3 rounded-xl text-xs border flex flex-wrap items-center justify-between gap-2 ${
-                cashMsg.type === "ok"
+              className={`p-3 rounded-xl text-xs border flex flex-wrap items-center justify-between gap-2 ${cashMsg.type === "ok"
                   ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
                   : "bg-red-950/40 border-red-500/40 text-red-200"
-              }`}
+                }`}
             >
               <span>{cashMsg.text}</span>
               {cashMsg.type === "ok" && cashMsg.orderId && (
@@ -1129,9 +1126,8 @@ export function EventScannerClient({
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
                       <span
-                        className={`font-mono font-bold ${
-                          isCardOrder ? "text-[#20efe0]" : "text-emerald-400"
-                        }`}
+                        className={`font-mono font-bold ${isCardOrder ? "text-[#20efe0]" : "text-emerald-400"
+                          }`}
                       >
                         ${(ord.totalCents / 100).toFixed(2)}
                       </span>
@@ -1217,8 +1213,8 @@ export function EventScannerClient({
             {scannerMsg && (
               <div
                 className={`p-3 rounded-xl text-xs border ${scannerMsg.type === "ok"
-                    ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
-                    : "bg-red-950/40 border-red-500/40 text-red-200"
+                  ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
+                  : "bg-red-950/40 border-red-500/40 text-red-200"
                   }`}
               >
                 {scannerMsg.text}
@@ -1318,10 +1314,10 @@ export function EventScannerClient({
                             Flex Rollover
                             {inst.sourceEventDate
                               ? ` • ${new Date(inst.sourceEventDate).toLocaleDateString("en-US", {
-                                  timeZone: "America/Chicago",
-                                  month: "short",
-                                  day: "numeric",
-                                })}`
+                                timeZone: "America/Chicago",
+                                month: "short",
+                                day: "numeric",
+                              })}`
                               : ""}
                           </Badge>
                         )}
@@ -1456,18 +1452,18 @@ export function EventScannerClient({
                   )}
                   <span className="block text-xs text-[#9a9fc4] mt-1">
                     Checked in for {scanPopup.eventTitle}
-                  {scanPopup.isFlexRollover && (
-                    <span className="block mt-1 text-xs font-semibold text-[#20efe0]">
-                      ✓ Any-Week Flex Pass Honored
-                      {scanPopup.intendedEventDate
-                        ? ` (Originally from ${new Date(scanPopup.intendedEventDate).toLocaleDateString("en-US", {
+                    {scanPopup.isFlexRollover && (
+                      <span className="block mt-1 text-xs font-semibold text-[#20efe0]">
+                        ✓ Any-Week Flex Pass Honored
+                        {scanPopup.intendedEventDate
+                          ? ` (Originally from ${new Date(scanPopup.intendedEventDate).toLocaleDateString("en-US", {
                             timeZone: "America/Chicago",
                             month: "short",
                             day: "numeric",
                           })})`
-                        : ""}
-                    </span>
-                  )}
+                          : ""}
+                      </span>
+                    )}
                   </span>
                 </>
               ) : null}
@@ -1590,20 +1586,21 @@ export function EventScannerClient({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label htmlFor="ev-edit-price" className="text-xs text-[#9a9fc4] flex items-center gap-1.5">
-                  Price ($ USD)
+                  Price ($ USD, $50 Max)
                   {soldCount > 0 && <Lock className="w-3 h-3 text-amber-400" />}
                 </Label>
                 <Input
                   id="ev-edit-price"
                   type="number"
                   min="0"
+                  max="50"
                   step="0.50"
                   disabled={soldCount > 0}
                   value={(editForm.priceCents / 100).toString()}
                   onChange={(e) =>
                     setEditForm({
                       ...editForm,
-                      priceCents: Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100)),
+                      priceCents: Math.min(5000, Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100))),
                     })
                   }
                   className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -1611,7 +1608,7 @@ export function EventScannerClient({
                 <p className={`text-[10px] mt-1 ${soldCount > 0 ? "text-amber-400" : "text-[#9a9fc4]"}`}>
                   {soldCount > 0
                     ? "Price locked — tickets have already been purchased."
-                    : "Editable until the first ticket is bought ($0 for free)."}
+                    : "Editable until first purchase ($0 free, max $50.00)."}
                 </p>
               </div>
 

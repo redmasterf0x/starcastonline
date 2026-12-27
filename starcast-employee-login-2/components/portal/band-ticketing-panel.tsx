@@ -943,19 +943,20 @@ export function BandTicketingPanel({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label htmlFor="ticket-price" className="text-xs text-[#9a9fc4]">
-                  Price ($ USD)
+                  Price ($ USD, $50 Max)
                 </Label>
                 <Input
                   id="ticket-price"
                   type="number"
                   min="0"
+                  max="50"
                   step="0.50"
                   placeholder="15.00"
                   value={(eventForm.priceCents / 100).toString()}
                   onChange={(e) =>
                     setEventForm({
                       ...eventForm,
-                      priceCents: Math.round(parseFloat(e.target.value || "0") * 100),
+                      priceCents: Math.min(5000, Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100))),
                     })
                   }
                   className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff]"
@@ -1293,13 +1294,14 @@ export function BandTicketingPanel({
                       id="edit-ticket-price"
                       type="number"
                       min="0"
+                      max="50"
                       step="0.50"
                       disabled={hasSoldTickets}
                       value={(Number(editForm.priceCents || 0) / 100).toString()}
                       onChange={(e) =>
                         setEditForm({
                           ...editForm,
-                          priceCents: Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100)),
+                          priceCents: Math.min(5000, Math.max(0, Math.round(parseFloat(e.target.value || "0") * 100))),
                         })
                       }
                       className="mt-1 border-[#20205a] bg-[#05052d] text-[#f5f7ff] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -1307,7 +1309,7 @@ export function BandTicketingPanel({
                     <p className={`text-[10px] mt-1 ${hasSoldTickets ? "text-amber-400" : "text-[#9a9fc4]"}`}>
                       {hasSoldTickets
                         ? "Price locked — tickets have already been purchased."
-                        : "Editable until the first ticket is bought ($0 for free)."}
+                        : "Editable until first purchase ($0 free, max $50.00)."}
                     </p>
                   </div>
 
