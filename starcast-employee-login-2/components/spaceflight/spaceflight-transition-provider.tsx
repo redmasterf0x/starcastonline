@@ -562,14 +562,14 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
       {/* Background Starfield Canvas */}
       <canvas
         ref={canvasRef}
-        className="pointer-events-none fixed inset-0 z-0 opacity-80"
+        className="print:hidden pointer-events-none fixed inset-0 z-0 opacity-80"
         style={{ mixBlendMode: "screen" }}
         aria-hidden="true"
       />
 
       {/* Stinger Airlock Transition (Behind Header and Left Bar - Covers only the content section being switched out) */}
       <div
-        className={`fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden ${
+        className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden ${
           isAuthPage
             ? "top-0 left-0"
             : hasLeftNav

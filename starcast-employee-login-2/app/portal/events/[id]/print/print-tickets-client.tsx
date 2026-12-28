@@ -122,7 +122,7 @@ export function PrintTicketsClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#05051f] text-[#f5f7ff] print:bg-white print:text-black">
+    <div className="min-h-screen bg-[#05051f] text-[#f5f7ff] print:min-h-0 print:bg-white print:text-black">
       {/* Screen-only Controls */}
       <div className="print:hidden max-w-5xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -318,9 +318,10 @@ export function PrintTicketsClient({
             No printable tickets match your current filter. Generate a physical pre-sale batch above or record an in-person door sale.
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-5 print:gap-[0.22in]">
-            {visibleTickets.map((t) => {
+          <div className="print-ticket-sheet flex flex-col items-center gap-5 print:block">
+            {visibleTickets.map((t, idx) => {
               const isTopCity = printStyle === "topcity"
+              const shouldPageBreakAfter = (idx + 1) % 4 === 0 && idx < visibleTickets.length - 1
               return (
                 <div
                   key={t.id}
@@ -335,11 +336,11 @@ export function PrintTicketsClient({
                       }
                       : undefined
                   }
-                  className={
+                  className={`${
                     isTopCity
-                      ? "topcity-ticket relative break-inside-avoid w-full max-w-[6.25in] min-h-[2.2in] print:w-[6.25in] print:h-[2.2in] rounded-2xl border-2 border-[#2de2e6] text-white px-6 py-4 pt-5 flex items-stretch justify-between gap-5 shadow-[0_0_24px_rgba(45,226,230,0.18)] overflow-hidden print:shadow-none"
-                      : "break-inside-avoid w-full max-w-[6.25in] min-h-[2.2in] print:w-[6.25in] print:h-[2.2in] rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black px-6 py-4 flex items-stretch justify-between gap-5 shadow-md print:border-black print:shadow-none print:rounded-none"
-                  }
+                      ? "topcity-ticket relative break-inside-avoid w-full max-w-[6.25in] min-h-[2.15in] print:w-[6.25in] print:h-[2.15in] print:mx-auto print:mb-[0.2in] rounded-2xl border-2 border-[#2de2e6] text-white px-6 py-4 pt-5 flex items-stretch justify-between gap-5 shadow-[0_0_24px_rgba(45,226,230,0.18)] overflow-hidden print:shadow-none"
+                      : "topcity-ticket break-inside-avoid w-full max-w-[6.25in] min-h-[2.15in] print:w-[6.25in] print:h-[2.15in] print:mx-auto print:mb-[0.2in] rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black px-6 py-4 flex items-stretch justify-between gap-5 shadow-md print:border-black print:shadow-none print:rounded-none"
+                  }${shouldPageBreakAfter ? " print-break-after" : ""}`}
                 >
                   {/* Top Neon Gradient Accent Strip (Top City Theme) */}
                   {isTopCity && (
@@ -495,15 +496,40 @@ export function PrintTicketsClient({
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+          }
+          .public-shell,
+          .public-shell > div,
+          .public-shell > div > div,
+          .public-shell main {
+            display: block !important;
+            background: #ffffff !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            box-shadow: none !important;
           }
           header,
           footer,
-          aside {
+          aside,
+          canvas {
             display: none !important;
           }
+          .print-ticket-sheet {
+            display: block !important;
+            width: 100% !important;
+          }
           .topcity-ticket {
+            display: flex !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
+          }
+          .print-break-after {
+            break-after: page !important;
+            page-break-after: always !important;
+            margin-bottom: 0 !important;
           }
         }
       `}</style>
