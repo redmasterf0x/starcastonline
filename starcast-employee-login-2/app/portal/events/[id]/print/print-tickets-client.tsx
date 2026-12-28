@@ -368,15 +368,17 @@ export function PrintTicketsClient({
                         }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/images/top-city-tickets-horizontal.webp"
-                        alt="Top City Tickets"
-                        className="h-8 w-auto object-contain"
-                      />
+                      <span className="inline-flex items-center print:bg-[#0c0e28] print:px-2 print:py-1 print:rounded-md">
+                        <img
+                          src="/images/top-city-tickets-horizontal.webp"
+                          alt="Top City Tickets"
+                          className="h-8 print:h-6 w-auto object-contain"
+                        />
+                      </span>
                       <span
                         className={
                           isTopCity
-                            ? "text-xs font-mono font-black uppercase px-2.5 py-0.5 rounded-md border border-[#e843d5] bg-[#e843d5]/20 text-[#ff7af0]"
+                            ? "tc-num text-xs font-mono font-black uppercase px-2.5 py-0.5 rounded-md border border-[#e843d5] bg-[#e843d5]/20 text-[#ff7af0]"
                             : "text-xs font-mono font-bold uppercase px-2 py-0.5 border border-black rounded"
                         }
                       >
@@ -386,13 +388,13 @@ export function PrintTicketsClient({
 
                     <div className="space-y-0.5">
                       <p
-                        className={`text-[11px] font-extrabold uppercase tracking-wider truncate ${isTopCity ? "text-[#e843d5]" : "text-gray-600"
+                        className={`tc-org text-[11px] font-extrabold uppercase tracking-wider truncate ${isTopCity ? "text-[#e843d5]" : "text-gray-600"
                           }`}
                       >
                         {organizerName}
                       </p>
                       <h2
-                        className={`text-xl font-black leading-tight line-clamp-1 ${isTopCity ? "text-[#ebd067]" : "text-black"
+                        className={`tc-title text-xl font-black leading-tight line-clamp-1 ${isTopCity ? "text-[#ebd067]" : "text-black"
                           }`}
                       >
                         {event.title}
@@ -400,24 +402,24 @@ export function PrintTicketsClient({
                     </div>
 
                     <div
-                      className={`text-xs space-y-0.5 ${isTopCity ? "text-[#e2e8ff]" : "text-gray-800"
+                      className={`tc-meta text-xs space-y-0.5 ${isTopCity ? "text-[#e2e8ff]" : "text-gray-800"
                         }`}
                     >
                       <p className="font-bold">
                         {formattedDate} &bull; Doors {event.doorsOpenTime || "7:00 PM"} &bull; Show {event.startTime || "8:00 PM"}
                       </p>
-                      <p className={`truncate ${isTopCity ? "text-[#cbd3f0]" : ""}`}>
+                      <p className={`tc-venue truncate ${isTopCity ? "text-[#cbd3f0]" : ""}`}>
                         {event.venueName}
                         {event.venueAddress ? ` — ${event.venueAddress}` : ""}
                       </p>
                     </div>
 
                     <div
-                      className={`flex items-center justify-between gap-2 pt-1.5 border-t text-xs ${isTopCity ? "border-[#2de2e6]/25" : "border-gray-200"
+                      className={`tc-footer flex items-center justify-between gap-2 pt-1.5 border-t text-xs ${isTopCity ? "border-[#2de2e6]/25" : "border-gray-200"
                         }`}
                     >
                       <span
-                        className={`font-black font-mono text-sm ${isTopCity ? "text-[#ebd067]" : "text-black"
+                        className={`tc-price font-black font-mono text-sm ${isTopCity ? "text-[#ebd067]" : "text-black"
                           }`}
                       >
                         {t.ticketTier === "vip"
@@ -427,7 +429,7 @@ export function PrintTicketsClient({
                             : "FREE PASS"}
                       </span>
                       <span
-                        className={`text-[11px] truncate ${isTopCity ? "text-[#2de2e6] font-semibold" : "text-gray-600"
+                        className={`tc-sub text-[11px] truncate ${isTopCity ? "text-[#2de2e6] font-semibold" : "text-gray-600"
                           }`}
                       >
                         {t.ticketTier === "vip"
@@ -439,13 +441,13 @@ export function PrintTicketsClient({
 
                   {/* Right Tear-Off QR Stub */}
                   <div
-                    className={`shrink-0 w-[1.6in] pl-5 pr-1 border-l-2 border-dashed flex flex-col items-center justify-center text-center ${isTopCity ? "border-[#2de2e6]/65" : "border-gray-400"
+                    className={`tc-stub shrink-0 w-[1.6in] pl-5 pr-1 border-l-2 border-dashed flex flex-col items-center justify-center text-center ${isTopCity ? "border-[#2de2e6]/65" : "border-gray-400"
                       }`}
                   >
                     <div
                       className={
                         isTopCity
-                          ? "p-1.5 rounded-xl bg-white border-2 border-[#2de2e6] shadow-[0_0_12px_rgba(45,226,230,0.3)]"
+                          ? "tc-qr-box p-1.5 rounded-xl bg-white border-2 border-[#2de2e6] shadow-[0_0_12px_rgba(45,226,230,0.3)]"
                           : ""
                       }
                     >
@@ -457,13 +459,13 @@ export function PrintTicketsClient({
                       />
                     </div>
                     <span
-                      className={`text-[10px] font-mono mt-1.5 font-bold ${isTopCity ? "text-[#ebd067]" : "text-gray-600"
+                      className={`tc-token text-[10px] font-mono mt-1.5 font-bold ${isTopCity ? "text-[#ebd067]" : "text-gray-600"
                         }`}
                     >
                       {t.qrToken.slice(0, 8).toUpperCase()}
                     </span>
                     <span
-                      className={`text-[9px] font-extrabold uppercase tracking-wider ${isTopCity ? "text-[#2de2e6]" : "text-gray-700"
+                      className={`tc-scan text-[9px] font-extrabold uppercase tracking-wider ${isTopCity ? "text-[#2de2e6]" : "text-gray-700"
                         }`}
                     >
                       {t.source === "door_card"
@@ -525,6 +527,62 @@ export function PrintTicketsClient({
             display: flex !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
+            /* Bright real box-office ticket stock on paper (keeps dark neon on screen) */
+            background-color: #fffdf8 !important;
+            background-image:
+              radial-gradient(circle at 10% 20%, rgba(217, 70, 239, 0.14) 0, rgba(217, 70, 239, 0.14) 2px, transparent 3px),
+              radial-gradient(circle at 28% 82%, rgba(8, 145, 178, 0.16) 0, rgba(8, 145, 178, 0.16) 2.5px, transparent 3.5px),
+              radial-gradient(circle at 62% 18%, rgba(234, 179, 8, 0.18) 0, rgba(234, 179, 8, 0.18) 2px, transparent 3px),
+              linear-gradient(135deg, #ffffff 0%, #fffdf5 60%, #f0fdfa 100%) !important;
+            border-color: #0891b2 !important;
+            color: #0f172a !important;
+            box-shadow: none !important;
+          }
+          .topcity-ticket .tc-num {
+            background: #fdf4ff !important;
+            border-color: #c026d3 !important;
+            color: #a21caf !important;
+          }
+          .topcity-ticket .tc-org {
+            color: #c026d3 !important;
+          }
+          .topcity-ticket .tc-title {
+            color: #0f172a !important;
+          }
+          .topcity-ticket .tc-meta {
+            color: #1e293b !important;
+          }
+          .topcity-ticket .tc-venue {
+            color: #475569 !important;
+          }
+          .topcity-ticket .tc-footer {
+            border-color: #cbd5e1 !important;
+          }
+          .topcity-ticket .tc-price {
+            color: #92400e !important;
+            background: #fef3c7 !important;
+            border: 1px solid #f59e0b !important;
+            padding: 1px 8px !important;
+            border-radius: 6px !important;
+          }
+          .topcity-ticket .tc-sub {
+            color: #0e7490 !important;
+          }
+          .topcity-ticket .tc-stub {
+            border-color: #0891b2 !important;
+            background: #f0fdfa !important;
+            margin: -16px -24px -16px 0 !important;
+            padding: 16px 20px 16px 18px !important;
+          }
+          .topcity-ticket .tc-qr-box {
+            border-color: #0891b2 !important;
+            box-shadow: none !important;
+          }
+          .topcity-ticket .tc-token {
+            color: #0f172a !important;
+          }
+          .topcity-ticket .tc-scan {
+            color: #0e7490 !important;
           }
           .print-break-after {
             break-after: page !important;

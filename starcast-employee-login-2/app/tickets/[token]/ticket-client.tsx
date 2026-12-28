@@ -527,7 +527,7 @@ export function TicketClient({
           </div>
         )}
 
-        {/* Print Stylesheet Overrides — preserve Top City Tickets full-color theme */}
+        {/* Print Stylesheet Overrides — bright real ticket-stock look on paper (keeps dark neon on web) */}
         <style jsx global>{`
           @media print {
             * {
@@ -545,8 +545,26 @@ export function TicketClient({
             }
             #printable-ticket {
               margin: 16px auto !important;
-              border: 2px solid #2de2e6 !important;
+              background: linear-gradient(135deg, #ffffff 0%, #fffdf5 65%, #f0fdfa 100%) !important;
+              border: 2px solid #0891b2 !important;
+              color: #0f172a !important;
               box-shadow: none !important;
+            }
+            #printable-ticket > div:nth-child(2) {
+              background: #f8fafc !important;
+              border-color: #cbd5e1 !important;
+            }
+            #printable-ticket h1 {
+              color: #0f172a !important;
+            }
+            #printable-ticket p,
+            #printable-ticket span {
+              color: #1e293b !important;
+            }
+            #printable-ticket img[alt="Top City Tickets"] {
+              background: #0c0e28 !important;
+              padding: 4px 8px !important;
+              border-radius: 6px !important;
             }
           }
         `}</style>
