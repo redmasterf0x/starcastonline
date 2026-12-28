@@ -43,9 +43,9 @@ export function CelestialRadar() {
 
   return (
     <>
-      {/* Floating Radar Toggle Button (Bottom-Right) — hidden on mobile checkout/merch pages so sticky CTAs stay unobstructed */}
+      {/* Floating Radar Toggle Button (Bottom-Right) — hidden on print & mobile checkout/merch pages */}
       <div
-        className={`fixed bottom-5 right-5 z-40 ${
+        className={`print:hidden fixed bottom-5 right-5 z-40 ${
           hideOnMobileBottom ? "hidden lg:flex" : "flex"
         } items-center gap-2`}
       >

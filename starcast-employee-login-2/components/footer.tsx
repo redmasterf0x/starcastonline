@@ -58,7 +58,7 @@ export function Footer({ isTopLevel = false }: FooterProps = {}) {
   }
 
   return (
-    <footer className="mt-auto border-t border-white/[0.08] bg-[#040417]/90 backdrop-blur-xl">
+    <footer className="print:hidden mt-auto border-t border-white/[0.08] bg-[#040417]/90 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Brand Column */}

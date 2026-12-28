@@ -150,7 +150,7 @@ export function ResponsiveHeader({
 
   return (
     <header
-      className={`sticky top-0 z-50 backdrop-blur-xl w-full max-w-full overflow-x-clip transition-colors duration-300 ${routeTheme.headerBg}`}
+      className={`print:hidden sticky top-0 z-50 backdrop-blur-xl w-full max-w-full overflow-x-clip transition-colors duration-300 ${routeTheme.headerBg}`}
     >
       {/* Subtle 2026 route-coordinated ambient top-bar wash */}
       <div

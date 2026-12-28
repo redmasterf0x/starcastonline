@@ -247,7 +247,7 @@
 @media print {
   @page {
     size: letter;
-    margin: 0.75in 1in;
+    margin: 0.4in;
   }
 
   body {
@@ -255,6 +255,17 @@
     color: black !important;
     font-size: 11pt !important;
     line-height: 1.5 !important;
+  }
+
+  body::before,
+  .public-shell::before {
+    display: none !important;
+    background: none !important;
+  }
+
+  .public-shell {
+    background: white !important;
+    min-height: auto !important;
   }
 
   * {

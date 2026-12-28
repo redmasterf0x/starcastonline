@@ -193,7 +193,7 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
 
   return (
     <aside
-      className={`hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-16 sm:top-[72px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-4.5rem)] border-r border-white/[0.08] bg-[#060622]/90 backdrop-blur-xl shadow-[4px_0_24px_rgba(0,0,0,0.35)] z-40 select-none relative overflow-hidden ${className}`}
+      className={`print:hidden hidden lg:flex lg:w-56 xl:w-60 flex-col shrink-0 sticky top-16 sm:top-[72px] h-[calc(100vh-4rem)] sm:h-[calc(100vh-4.5rem)] border-r border-white/[0.08] bg-[#060622]/90 backdrop-blur-xl shadow-[4px_0_24px_rgba(0,0,0,0.35)] z-40 select-none relative overflow-hidden ${className}`}
       aria-label="Member Navigation"
     >
       {/* Route-coordinated Top Ambient Glow */}

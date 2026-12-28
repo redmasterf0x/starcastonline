@@ -311,14 +311,14 @@ export function PrintTicketsClient({
         </div>
       </div>
 
-      {/* Printable Sheet (Top City Tickets Theme or Ink-Saver B&W) */}
-      <div className="max-w-5xl mx-auto px-4 pb-12 print:max-w-none print:p-0">
+      {/* Printable Sheet — Single Column, True Concert-Ticket Proportions (6.25" x 2.2", 4 per US Letter sheet) */}
+      <div className="max-w-4xl mx-auto px-4 pb-12 print:max-w-none print:p-0 print:m-0">
         {visibleTickets.length === 0 ? (
           <div className="print:hidden rounded-3xl border border-dashed border-[#20205a] bg-[#0c0c3f]/40 p-12 text-center text-sm text-[#9a9fc4]">
             No printable tickets match your current filter. Generate a physical pre-sale batch above or record an in-person door sale.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2 print:gap-3">
+          <div className="flex flex-col items-center gap-5 print:gap-[0.22in]">
             {visibleTickets.map((t) => {
               const isTopCity = printStyle === "topcity"
               return (
@@ -337,8 +337,8 @@ export function PrintTicketsClient({
                   }
                   className={
                     isTopCity
-                      ? "topcity-ticket relative break-inside-avoid rounded-2xl border-2 border-[#2de2e6] text-white p-4 pt-5 flex items-stretch justify-between gap-3 shadow-[0_0_24px_rgba(45,226,230,0.18)] overflow-hidden print:shadow-none"
-                      : "break-inside-avoid rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black p-4 flex items-center justify-between gap-3 shadow-md print:border-black print:shadow-none print:rounded-none"
+                      ? "topcity-ticket relative break-inside-avoid w-full max-w-[6.25in] min-h-[2.2in] print:w-[6.25in] print:h-[2.2in] rounded-2xl border-2 border-[#2de2e6] text-white px-6 py-4 pt-5 flex items-stretch justify-between gap-5 shadow-[0_0_24px_rgba(45,226,230,0.18)] overflow-hidden print:shadow-none"
+                      : "break-inside-avoid w-full max-w-[6.25in] min-h-[2.2in] print:w-[6.25in] print:h-[2.2in] rounded-xl border-2 border-dashed border-[#20efe0]/50 bg-white text-black px-6 py-4 flex items-stretch justify-between gap-5 shadow-md print:border-black print:shadow-none print:rounded-none"
                   }
                 >
                   {/* Top Neon Gradient Accent Strip (Top City Theme) */}
@@ -356,8 +356,8 @@ export function PrintTicketsClient({
                   {/* Decorative Ticket-Stub Notches (matching the Top City Tickets logo cutout) */}
                   {isTopCity && (
                     <>
-                      <div className="pointer-events-none absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#05051f] print:bg-white border-r-2 border-[#2de2e6]" />
-                      <div className="pointer-events-none absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#05051f] print:bg-white border-l-2 border-[#2de2e6]" />
+                      <div className="pointer-events-none absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#05051f] print:bg-white border-r-2 border-[#2de2e6]" />
+                      <div className="pointer-events-none absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#05051f] print:bg-white border-l-2 border-[#2de2e6]" />
                     </>
                   )}
 
@@ -370,28 +370,28 @@ export function PrintTicketsClient({
                       <img
                         src="/images/top-city-tickets-horizontal.webp"
                         alt="Top City Tickets"
-                        className="h-7 w-auto object-contain"
+                        className="h-8 w-auto object-contain"
                       />
                       <span
                         className={
                           isTopCity
-                            ? "text-[11px] font-mono font-black uppercase px-2 py-0.5 rounded-md border border-[#e843d5] bg-[#e843d5]/20 text-[#ff7af0]"
-                            : "text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 border border-black rounded"
+                            ? "text-xs font-mono font-black uppercase px-2.5 py-0.5 rounded-md border border-[#e843d5] bg-[#e843d5]/20 text-[#ff7af0]"
+                            : "text-xs font-mono font-bold uppercase px-2 py-0.5 border border-black rounded"
                         }
                       >
-                        #{t.ticketNumber}
+                        TICKET #{t.ticketNumber}
                       </span>
                     </div>
 
                     <div className="space-y-0.5">
                       <p
-                        className={`text-[10px] font-extrabold uppercase tracking-wider truncate ${isTopCity ? "text-[#e843d5]" : "text-gray-600"
+                        className={`text-[11px] font-extrabold uppercase tracking-wider truncate ${isTopCity ? "text-[#e843d5]" : "text-gray-600"
                           }`}
                       >
                         {organizerName}
                       </p>
                       <h2
-                        className={`text-base font-black leading-tight line-clamp-2 ${isTopCity ? "text-[#ebd067]" : "text-black"
+                        className={`text-xl font-black leading-tight line-clamp-1 ${isTopCity ? "text-[#ebd067]" : "text-black"
                           }`}
                       >
                         {event.title}
@@ -399,24 +399,24 @@ export function PrintTicketsClient({
                     </div>
 
                     <div
-                      className={`text-[11px] space-y-0.5 pt-0.5 ${isTopCity ? "text-[#e2e8ff]" : "text-gray-800"
+                      className={`text-xs space-y-0.5 ${isTopCity ? "text-[#e2e8ff]" : "text-gray-800"
                         }`}
                     >
                       <p className="font-bold">
-                        {formattedDate} &bull; Show {event.startTime || "8:00 PM"}
+                        {formattedDate} &bull; Doors {event.doorsOpenTime || "7:00 PM"} &bull; Show {event.startTime || "8:00 PM"}
                       </p>
-                      <p className={`truncate ${isTopCity ? "text-[#a6b1d8]" : ""}`}>
+                      <p className={`truncate ${isTopCity ? "text-[#cbd3f0]" : ""}`}>
                         {event.venueName}
                         {event.venueAddress ? ` — ${event.venueAddress}` : ""}
                       </p>
                     </div>
 
                     <div
-                      className={`flex items-center justify-between gap-2 pt-1.5 border-t text-[11px] ${isTopCity ? "border-[#2de2e6]/25" : "border-gray-200"
+                      className={`flex items-center justify-between gap-2 pt-1.5 border-t text-xs ${isTopCity ? "border-[#2de2e6]/25" : "border-gray-200"
                         }`}
                     >
                       <span
-                        className={`font-black font-mono ${isTopCity ? "text-[#ebd067]" : "text-black"
+                        className={`font-black font-mono text-sm ${isTopCity ? "text-[#ebd067]" : "text-black"
                           }`}
                       >
                         {t.ticketTier === "vip"
@@ -426,7 +426,7 @@ export function PrintTicketsClient({
                             : "FREE PASS"}
                       </span>
                       <span
-                        className={`text-[10px] truncate ${isTopCity ? "text-[#2de2e6] font-semibold" : "text-gray-600"
+                        className={`text-[11px] truncate ${isTopCity ? "text-[#2de2e6] font-semibold" : "text-gray-600"
                           }`}
                       >
                         {t.ticketTier === "vip"
@@ -438,7 +438,7 @@ export function PrintTicketsClient({
 
                   {/* Right Tear-Off QR Stub */}
                   <div
-                    className={`shrink-0 pl-3 pr-1 border-l-2 border-dashed flex flex-col items-center justify-center text-center ${isTopCity ? "border-[#2de2e6]/65" : "border-gray-400"
+                    className={`shrink-0 w-[1.6in] pl-5 pr-1 border-l-2 border-dashed flex flex-col items-center justify-center text-center ${isTopCity ? "border-[#2de2e6]/65" : "border-gray-400"
                       }`}
                   >
                     <div
@@ -452,17 +452,17 @@ export function PrintTicketsClient({
                       <img
                         src={t.qrDataUrl}
                         alt={`Ticket #${t.ticketNumber} QR`}
-                        className="w-24 h-24 object-contain"
+                        className="w-[1.15in] h-[1.15in] object-contain"
                       />
                     </div>
                     <span
-                      className={`text-[9px] font-mono mt-1.5 font-bold ${isTopCity ? "text-[#ebd067]" : "text-gray-600"
+                      className={`text-[10px] font-mono mt-1.5 font-bold ${isTopCity ? "text-[#ebd067]" : "text-gray-600"
                         }`}
                     >
                       {t.qrToken.slice(0, 8).toUpperCase()}
                     </span>
                     <span
-                      className={`text-[8px] font-extrabold uppercase tracking-wider ${isTopCity ? "text-[#2de2e6]" : "text-gray-700"
+                      className={`text-[9px] font-extrabold uppercase tracking-wider ${isTopCity ? "text-[#2de2e6]" : "text-gray-700"
                         }`}
                     >
                       {t.source === "door_card"
@@ -479,15 +479,31 @@ export function PrintTicketsClient({
         )}
       </div>
 
-      {/* Preserve Top City Tickets colors when printing */}
+      {/* Preserve Top City Tickets colors & clean single-column 4-per-page sheet when printing */}
       <style jsx global>{`
         @media print {
+          @page {
+            size: letter portrait;
+            margin: 0.4in;
+          }
           * {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
+          html,
           body {
             background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          header,
+          footer,
+          aside {
+            display: none !important;
+          }
+          .topcity-ticket {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
         }
       `}</style>
