@@ -602,27 +602,34 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
               }}
             />
 
-            {/* Centered 2026 Broadcast Destination Pill */}
+            {/* Centered All-Black StarCast Logo Mask with Route-Color Backlight */}
             <div className="absolute inset-0 flex items-center justify-center p-4">
               <div
-                className={`inline-flex items-center gap-3 rounded-full border bg-[#070722]/90 px-5 py-2.5 shadow-2xl backdrop-blur-xl transition-all duration-200 ${
-                  isActive ? "scale-100 translate-y-0" : "scale-95 translate-y-2"
+                className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+                  isActive ? "scale-100 opacity-100" : "scale-110 opacity-0"
                 }`}
-                style={{
-                  borderColor: `${stingerTheme.accentHex}70`,
-                  boxShadow: `0 0 36px ${stingerTheme.glowRgba}`,
-                }}
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-full animate-pulse"
+                {/* Soft route-colored luminous aura behind the black silhouette */}
+                <div
+                  className="absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full blur-3xl opacity-75"
                   style={{
-                    backgroundColor: stingerTheme.accentHex,
-                    boxShadow: `0 0 12px ${stingerTheme.accentHex}`,
+                    background: `radial-gradient(circle, ${stingerTheme.accentHex} 0%, ${stingerTheme.secondaryHex}66 45%, transparent 72%)`,
                   }}
                 />
-                <span className="text-xs font-mono font-extrabold uppercase tracking-[0.22em] text-white">
-                  {stingerTheme.label}
-                </span>
+                {/* Pure all-black masked StarCast mascot logo */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/starcast-mascot.webp"
+                  alt=""
+                  className="relative w-32 h-32 sm:w-44 sm:h-44 object-contain brightness-0 opacity-90 select-none"
+                  style={{
+                    filter: `brightness(0) drop-shadow(0 0 18px ${stingerTheme.accentHex})`,
+                    WebkitMaskImage:
+                      "radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 58%, rgba(0,0,0,0.45) 85%, rgba(0,0,0,0) 100%)",
+                    maskImage:
+                      "radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 58%, rgba(0,0,0,0.45) 85%, rgba(0,0,0,0) 100%)",
+                  }}
+                />
               </div>
             </div>
           </div>
