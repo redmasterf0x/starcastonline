@@ -59,13 +59,13 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
           setIsAdmin(isAdm)
           setIsCrew(isStaff)
         })
-        .catch(() => {})
+        .catch(() => { })
 
       getUnreadNotificationCount()
         .then((count) => {
           if (mounted) setUnreadNotifs(count)
         })
-        .catch(() => {})
+        .catch(() => { })
     } else {
       setLoggedIn(false)
       setUserProfile(null)
@@ -103,6 +103,15 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
       icon: LayoutDashboard,
       active: currentPage === "/dashboard",
       badge: unreadNotifs > 0 ? String(unreadNotifs) : undefined,
+    },
+    {
+      href: "/profile",
+      label: "Profile",
+      icon: User,
+      active:
+        currentPage === "/profile" ||
+        currentPage?.startsWith("/profile/") ||
+        currentPage?.startsWith("/u/"),
     },
     {
       href: "/community",
@@ -160,23 +169,23 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
   const staffLinks = [
     ...(isCrew || isAdmin
       ? [
-          {
-            href: "/production",
-            label: "Production",
-            icon: Calendar,
-            active: currentPage === "/production",
-          },
-        ]
+        {
+          href: "/production",
+          label: "Production",
+          icon: Calendar,
+          active: currentPage === "/production",
+        },
+      ]
       : []),
     ...(isAdmin
       ? [
-          {
-            href: "/admin",
-            label: "Admin",
-            icon: Shield,
-            active: currentPage === "/admin" || currentPage?.startsWith("/admin/"),
-          },
-        ]
+        {
+          href: "/admin",
+          label: "Admin",
+          icon: Shield,
+          active: currentPage === "/admin" || currentPage?.startsWith("/admin/"),
+        },
+      ]
       : []),
   ]
 
@@ -253,26 +262,23 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
             <Link
               key={item.href}
               href={item.href}
-              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
-                item.active
-                  ? itemTheme.leftNavActiveClass
-                  : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
-              }`}
+              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${item.active
+                ? itemTheme.leftNavActiveClass
+                : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
+                }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Icon
-                  className={`w-4 h-4 shrink-0 transition-colors ${
-                    item.active ? "text-current" : `${itemTheme.iconTintClass} opacity-75 group-hover:opacity-100`
-                  }`}
+                  className={`w-4 h-4 shrink-0 transition-colors ${item.active ? "text-current" : `${itemTheme.iconTintClass} opacity-75 group-hover:opacity-100`
+                    }`}
                 />
                 <span className="truncate">{item.label}</span>
               </div>
 
               {item.badge && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 leading-none ${
-                    item.active ? "bg-white text-[#05051f]" : "bg-[#ea6f2a] text-white"
-                  }`}
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 leading-none ${item.active ? "bg-white text-[#05051f]" : "bg-[#ea6f2a] text-white"
+                    }`}
                 >
                   {item.badge}
                 </span>
@@ -292,17 +298,15 @@ export function DesktopLeftNav({ currentPage = "/", className = "" }: DesktopLef
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
-                    item.active
-                      ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/20 font-bold"
-                      : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
-                  }`}
+                  className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${item.active
+                    ? "bg-gradient-to-r from-[#ea6f2a] to-[#f07b38] text-white shadow-md shadow-[#ea6f2a]/20 font-bold"
+                    : "text-[#cbd5f5] hover:bg-white/[0.06] hover:text-white"
+                    }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 transition-colors ${
-                        item.active ? "text-white" : "text-[#ffd166] group-hover:text-white"
-                      }`}
+                      className={`w-4 h-4 shrink-0 transition-colors ${item.active ? "text-white" : "text-[#ffd166] group-hover:text-white"
+                        }`}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>

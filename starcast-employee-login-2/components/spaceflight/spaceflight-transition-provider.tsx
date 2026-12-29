@@ -10,6 +10,7 @@ import React, {
   type ReactNode,
 } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { getRouteTheme } from "@/lib/route-theme"
 import { Compass, Volume2, VolumeX, Radio, Sparkles } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 
@@ -567,135 +568,66 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
         aria-hidden="true"
       />
 
-      {/* Stinger Airlock Transition (Behind Header and Left Bar - Covers only the content section being switched out) */}
-      <div
-        className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden ${
-          isAuthPage
-            ? "top-0 left-0"
-            : hasLeftNav
-            ? "top-16 sm:top-20 left-0 lg:left-56 xl:left-60"
-            : "top-16 sm:top-20 left-0"
-        }`}
-        aria-hidden="true"
-      >
-        {/* Atmospheric Entry Shockwave Burst (behind doors) */}
-        {transitPhase !== "idle" && (
+      {/* Modern 2026 Broadcast Light-Sweep Stinger (Route-color-coordinated, smooth fade, never clips or sticks) */}
+      {(() => {
+        const stingerTheme = getRouteTheme(transitPath || pathname)
+        const isActive = transitPhase === "fading-out" || transitPhase === "warping"
+        return (
           <div
-            className={`absolute inset-0 pointer-events-none flex items-center justify-center transition-opacity duration-300 ${
-              transitPhase === "fading-in" ? "opacity-0" : "opacity-100"
-            }`}
+            className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden transition-opacity duration-200 ${
+              isAuthPage
+                ? "top-0 left-0"
+                : hasLeftNav
+                ? "top-16 sm:top-[72px] left-0 lg:left-56 xl:left-60"
+                : "top-16 sm:top-[72px] left-0"
+            } ${isActive ? "opacity-100" : "opacity-0"}`}
+            aria-hidden="true"
           >
+            {/* Frosted deep-space veil */}
             <div
-              className="rounded-full pointer-events-none transition-transform duration-500"
+              className="absolute inset-0 backdrop-blur-md"
               style={{
-                width: "160vmax",
-                height: "160vmax",
-                background: `radial-gradient(circle, ${destination.glowColor} 0%, transparent 65%)`,
-                opacity: warpProgress > 0.4 ? (1 - warpProgress) * 1.5 : warpProgress * 2,
-                transform: `scale(${0.3 + warpProgress * 1.4})`,
+                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.88) 70%)`,
               }}
             />
-          </div>
-        )}
 
-        {/* Left Spaceship Bulkhead Airlock Door */}
-        <div
-          className={`absolute top-0 bottom-0 left-0 w-[calc(50%+1px)] pointer-events-none transition-transform ease-out ${
-            transitPhase === "fading-out" || transitPhase === "warping"
-              ? "translate-x-0 duration-180"
-              : "-translate-x-full duration-260"
-          }`}
-          style={{
-            background: "linear-gradient(135deg, #050518 0%, #080825 50%, #0d0d38 100%)",
-            borderRight: "2px solid #20205a",
-            boxShadow: "inset -12px 0 30px rgba(0,0,0,0.8), 10px 0 40px rgba(0,0,0,0.7)",
-          }}
-        >
-          {/* Hull carbon grid texture */}
-          <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#20efe0_1px,transparent_1px)] [background-size:24px_24px]" />
-
-          {/* Vertical power reactor strip */}
-          <div
-            className="absolute top-0 bottom-0 right-4 w-1"
-            style={{
-              backgroundColor: destination.color,
-              boxShadow: `0 0 16px ${destination.color}`,
-            }}
-          />
-
-          {/* Hazard warning stripe on seam */}
-          <div
-            className="absolute top-0 bottom-0 right-0 w-2.5 opacity-60"
-            style={{
-              backgroundImage: `repeating-linear-gradient(45deg, ${destination.color} 0, ${destination.color} 6px, #050518 6px, #050518 12px)`,
-            }}
-          />
-
-          {/* Airlock mechanical bolts */}
-          <div className="absolute right-2 top-1/4 w-3 h-3 rounded-full bg-[#20205a] border border-[#f5f7ff]/30 shadow-md" />
-          <div className="absolute right-2 top-3/4 w-3 h-3 rounded-full bg-[#20205a] border border-[#f5f7ff]/30 shadow-md" />
-
-          {/* Left half of center airlock clamp */}
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-12 h-24 sm:w-14 sm:h-28 rounded-l-full border-2 border-r-0 border-[#20205a] bg-[#070722] flex items-center justify-end pr-1 shadow-[-4px_0_15px_rgba(0,0,0,0.8)]">
+            {/* Sleek horizontal neon broadcast light-sweep beam */}
             <div
-              className="w-4 h-8 sm:w-5 sm:h-10 rounded-l-full border border-r-0 border-white/80 shadow-md animate-pulse"
+              className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] transition-transform duration-300 ease-out ${
+                isActive ? "scale-x-100 opacity-95" : "scale-x-0 opacity-0"
+              }`}
               style={{
-                backgroundColor: destination.color,
-                boxShadow: `0 0 14px ${destination.color}`,
+                background: `linear-gradient(90deg, transparent 0%, ${stingerTheme.accentHex} 35%, ${stingerTheme.secondaryHex} 65%, transparent 100%)`,
+                boxShadow: `0 0 24px ${stingerTheme.accentHex}`,
               }}
             />
+
+            {/* Centered 2026 Broadcast Destination Pill */}
+            <div className="absolute inset-0 flex items-center justify-center p-4">
+              <div
+                className={`inline-flex items-center gap-3 rounded-full border bg-[#070722]/90 px-5 py-2.5 shadow-2xl backdrop-blur-xl transition-all duration-200 ${
+                  isActive ? "scale-100 translate-y-0" : "scale-95 translate-y-2"
+                }`}
+                style={{
+                  borderColor: `${stingerTheme.accentHex}70`,
+                  boxShadow: `0 0 36px ${stingerTheme.glowRgba}`,
+                }}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full animate-pulse"
+                  style={{
+                    backgroundColor: stingerTheme.accentHex,
+                    boxShadow: `0 0 12px ${stingerTheme.accentHex}`,
+                  }}
+                />
+                <span className="text-xs font-mono font-extrabold uppercase tracking-[0.22em] text-white">
+                  {stingerTheme.label}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Right Spaceship Bulkhead Airlock Door */}
-        <div
-          className={`absolute top-0 bottom-0 right-0 w-[calc(50%+1px)] pointer-events-none transition-transform ease-out ${
-            transitPhase === "fading-out" || transitPhase === "warping"
-              ? "translate-x-0 duration-180"
-              : "translate-x-full duration-260"
-          }`}
-          style={{
-            background: "linear-gradient(225deg, #050518 0%, #080825 50%, #0d0d38 100%)",
-            borderLeft: "2px solid #20205a",
-            boxShadow: "inset 12px 0 30px rgba(0,0,0,0.8), -10px 0 40px rgba(0,0,0,0.7)",
-          }}
-        >
-          {/* Hull carbon grid texture */}
-          <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#20efe0_1px,transparent_1px)] [background-size:24px_24px]" />
-
-          {/* Vertical power reactor strip */}
-          <div
-            className="absolute top-0 bottom-0 left-4 w-1"
-            style={{
-              backgroundColor: destination.color,
-              boxShadow: `0 0 16px ${destination.color}`,
-            }}
-          />
-
-          {/* Hazard warning stripe on seam */}
-          <div
-            className="absolute top-0 bottom-0 left-0 w-2.5 opacity-60"
-            style={{
-              backgroundImage: `repeating-linear-gradient(-45deg, ${destination.color} 0, ${destination.color} 6px, #050518 6px, #050518 12px)`,
-            }}
-          />
-
-          {/* Airlock mechanical bolts */}
-          <div className="absolute left-2 top-1/4 w-3 h-3 rounded-full bg-[#20205a] border border-[#f5f7ff]/30 shadow-md" />
-          <div className="absolute left-2 top-3/4 w-3 h-3 rounded-full bg-[#20205a] border border-[#f5f7ff]/30 shadow-md" />
-
-          {/* Right half of center airlock clamp */}
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-12 h-24 sm:w-14 sm:h-28 rounded-r-full border-2 border-l-0 border-[#20205a] bg-[#070722] flex items-center justify-start pl-1 shadow-[4px_0_15px_rgba(0,0,0,0.8)]">
-            <div
-              className="w-4 h-8 sm:w-5 sm:h-10 rounded-r-full border border-l-0 border-white/80 shadow-md animate-pulse"
-              style={{
-                backgroundColor: destination.color,
-                boxShadow: `0 0 14px ${destination.color}`,
-              }}
-            />
-          </div>
-        </div>
-      </div>
+        )
+      })()}
 
       {/* Content wrapper */}
       <div className="relative z-10">

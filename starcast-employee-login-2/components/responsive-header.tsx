@@ -63,7 +63,7 @@ export function ResponsiveHeader({
 
     if (session?.user) {
       setLoggedIn(true)
-      getUnreadNotificationCount().then((count) => setUnreadNotifs(count)).catch(() => {})
+      getUnreadNotificationCount().then((count) => setUnreadNotifs(count)).catch(() => { })
       getMyProfile()
         .then((profile: any) => {
           if (profile) {
@@ -72,10 +72,10 @@ export function ResponsiveHeader({
               const isAdminUser = Boolean(profile.isAdmin || profile.role === "admin")
               const isCrewUser = Boolean(
                 isAdminUser ||
-                  profile.isEmployee ||
-                  profile.canManageCalendar ||
-                  profile.role === "staff" ||
-                  profile.role === "production"
+                profile.isEmployee ||
+                profile.canManageCalendar ||
+                profile.role === "staff" ||
+                profile.role === "production"
               )
               setIsAdmin(isAdminUser)
               setIsCrew(isCrewUser)
@@ -145,6 +145,7 @@ export function ResponsiveHeader({
     { href: "/quiz", label: "Quiz", show: true },
     { href: "/production", label: "Production", show: isCrew || isAdmin },
     { href: "/dashboard", label: "Dashboard", show: loggedIn },
+    { href: "/profile", label: "Profile", show: loggedIn },
     { href: "/admin", label: "Admin", show: isAdmin },
   ]
 
@@ -200,11 +201,10 @@ export function ResponsiveHeader({
                   href={link.href}
                   target={link.external ? "_blank" : undefined}
                   rel={link.external ? "noopener noreferrer" : undefined}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
-                    isActive
-                      ? linkTheme.navActiveClass
-                      : "text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white"
-                  }`}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all inline-flex items-center gap-1.5 ${isActive
+                    ? linkTheme.navActiveClass
+                    : "text-[#cbd5f5] hover:bg-white/[0.08] hover:text-white"
+                    }`}
                 >
                   {link.label}
                 </Link>
@@ -268,58 +268,57 @@ export function ResponsiveHeader({
         className={`h-px w-full transition-all duration-300 ${routeTheme.rimGradient}`}
       />
 
-        {/* Mobile menu (Comprehensive on mobile) */}
-        {mobileMenuOpen && (
-          <div className="flex flex-col gap-1.5 border-t border-white/[0.08] bg-[#070720]/96 px-4 py-4 shadow-2xl backdrop-blur-xl lg:hidden max-h-[80vh] overflow-y-auto">
-            {mobileNavLinks.map((link) => {
-              if (!link.show) return null
-              const isActive = isRouteLinkActive(activePath, link.href)
-              const linkTheme = getRouteTheme(link.href)
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  target={link.external ? "_blank" : undefined}
-                  rel={link.external ? "noopener noreferrer" : undefined}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`text-sm font-medium py-2.5 px-3 rounded-xl transition-colors flex items-center justify-between ${
-                    isActive
-                      ? linkTheme.mobileActiveClass
-                      : "text-[#d4d8ee] hover:bg-white/[0.07] hover:text-white"
+      {/* Mobile menu (Comprehensive on mobile) */}
+      {mobileMenuOpen && (
+        <div className="flex flex-col gap-1.5 border-t border-white/[0.08] bg-[#070720]/96 px-4 py-4 shadow-2xl backdrop-blur-xl lg:hidden max-h-[80vh] overflow-y-auto">
+          {mobileNavLinks.map((link) => {
+            if (!link.show) return null
+            const isActive = isRouteLinkActive(activePath, link.href)
+            const linkTheme = getRouteTheme(link.href)
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                target={link.external ? "_blank" : undefined}
+                rel={link.external ? "noopener noreferrer" : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-sm font-medium py-2.5 px-3 rounded-xl transition-colors flex items-center justify-between ${isActive
+                  ? linkTheme.mobileActiveClass
+                  : "text-[#d4d8ee] hover:bg-white/[0.07] hover:text-white"
                   }`}
-                >
-                  <span>{link.label}</span>
-                  {link.href === "/dashboard" && unreadNotifs > 0 && (
-                    <span className="min-w-4 h-4 px-1 rounded-full bg-[#ea6f2a] text-white text-[10px] font-bold flex items-center justify-center">
-                      {unreadNotifs}
-                    </span>
-                  )}
-                </Link>
-              )
-            })}
-            <div className="pt-3 mt-1 border-t border-white/[0.08]">
-              {loggedIn ? (
-                <Button
-                  onClick={handleSignOut}
-                  variant="outline"
-                  size="sm"
-                  className="w-full rounded-xl border-white/[0.14] bg-white/[0.05] text-[#e4e7f5] hover:bg-white/[0.1] hover:text-white"
-                >
-                  Sign Out
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleLogin}
-                  size="sm"
-                  className="w-full rounded-xl bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold"
-                >
-                  Sign In / Sign Up
-                </Button>
-              )}
-            </div>
+              >
+                <span>{link.label}</span>
+                {link.href === "/dashboard" && unreadNotifs > 0 && (
+                  <span className="min-w-4 h-4 px-1 rounded-full bg-[#ea6f2a] text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadNotifs}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+          <div className="pt-3 mt-1 border-t border-white/[0.08]">
+            {loggedIn ? (
+              <Button
+                onClick={handleSignOut}
+                variant="outline"
+                size="sm"
+                className="w-full rounded-xl border-white/[0.14] bg-white/[0.05] text-[#e4e7f5] hover:bg-white/[0.1] hover:text-white"
+              >
+                Sign Out
+              </Button>
+            ) : (
+              <Button
+                onClick={handleLogin}
+                size="sm"
+                className="w-full rounded-xl bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold"
+              >
+                Sign In / Sign Up
+              </Button>
+            )}
           </div>
-        )}
-      </header>
+        </div>
+      )}
+    </header>
   )
 }
 

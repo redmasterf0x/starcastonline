@@ -316,8 +316,8 @@ function MerchCatalog({
           </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        {/* Category Pills — Solar Gold */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           {CATEGORIES.map((cat) => {
             const count = categoryCounts[cat] || 0
             const isSelected = selectedCategory === cat
@@ -325,16 +325,16 @@ function MerchCatalog({
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all whitespace-nowrap ${
+                className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? "bg-[#ea6f2a] text-white shadow-lg shadow-[#ea6f2a]/30"
-                    : "border border-[#20205a] bg-[#0c0c3f]/60 text-[#9a9fc4] hover:border-white/20 hover:text-white"
+                    ? "bg-gradient-to-r from-[#ffd166] to-[#f59e0b] text-[#05051f] font-extrabold shadow-lg shadow-[#ffd166]/30"
+                    : "border border-white/[0.1] bg-[#0a0a2e]/75 text-[#cbd3f0] hover:border-[#ffd166]/45 hover:text-white"
                 }`}
               >
                 <span>{cat}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isSelected ? "bg-black/30 text-white" : "bg-[#20205a]/60 text-[#7f84ad]"
+                    isSelected ? "bg-[#05051f]/20 text-[#05051f]" : "bg-white/[0.08] text-[#cbd3f0]"
                   }`}
                 >
                   {count}

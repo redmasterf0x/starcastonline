@@ -552,27 +552,27 @@ export default function ArticlesPage() {
                   <div className="flex items-start gap-6">
                     {/* Date column */}
                     <div className="hidden sm:block w-28 flex-shrink-0 pt-1">
-                      <span className="text-xs font-mono font-medium tracking-wider text-[#20efe0]">{dateFormatted}</span>
+                      <span className="text-xs font-mono font-semibold tracking-wider text-[#34d399]">{dateFormatted}</span>
                     </div>
                     
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-2">
-                        <span className="text-xs font-mono font-medium tracking-wider text-[#20efe0] sm:hidden">{dateFormatted}</span>
+                        <span className="text-xs font-mono font-semibold tracking-wider text-[#34d399] sm:hidden">{dateFormatted}</span>
                         {!article.approved ? (
                           <span className="px-2 py-0.5 bg-yellow-500/20 border border-yellow-500/40 rounded-full text-[10px] text-yellow-400 font-bold uppercase tracking-wider">
                             Pending Approval
                           </span>
                         ) : (
                           articleTab !== "all" && (
-                            <span className="px-2 py-0.5 bg-green-500/20 border border-green-500/40 rounded-full text-[10px] text-green-400 font-bold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 bg-[#22b573]/20 border border-[#22b573]/45 rounded-full text-[10px] text-[#34d399] font-bold uppercase tracking-wider">
                               Published
                             </span>
                           )
                         )}
                       </div>
                       
-                      <h3 className="text-xl md:text-2xl font-bold text-[#f5f7ff] group-hover:text-[#ea6f2a] transition-colors mb-2 leading-tight text-balance">
+                      <h3 className="text-xl md:text-2xl font-bold text-[#f5f7ff] group-hover:text-[#34d399] transition-colors mb-2 leading-tight text-balance">
                         {article.title}
                       </h3>
                       
@@ -584,10 +584,10 @@ export default function ArticlesPage() {
                         <span className="font-medium text-[#f5f7ff]">{article.employee?.first_name} {article.employee?.last_name}</span>
                         {article.tags && article.tags.length > 0 && (
                           <>
-                            <span className="text-[#20efe0]/50">&bull;</span>
+                            <span className="text-[#34d399]/50">&bull;</span>
                             <div className="flex gap-1.5">
                               {article.tags.slice(0, 3).map((tag, i) => (
-                                <span key={i} className="text-[#20efe0]">#{tag}</span>
+                                <span key={i} className="text-[#34d399]">#{tag}</span>
                               ))}
                             </div>
                           </>
@@ -597,7 +597,7 @@ export default function ArticlesPage() {
                     
                     {/* Arrow */}
                     <div className="hidden sm:flex items-center pt-2">
-                      <svg className="w-5 h-5 text-[#9a9fc4] group-hover:text-[#ea6f2a] group-hover:translate-x-1 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <svg className="w-5 h-5 text-[#9a9fc4] group-hover:text-[#34d399] group-hover:translate-x-1 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                       </svg>
                     </div>

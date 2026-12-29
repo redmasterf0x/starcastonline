@@ -333,7 +333,7 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
             </div>
           </div>
 
-          {/* Show Category Tabs */}
+          {/* Show Category Tabs — Signal Crimson-Orange */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {SHOW_TABS.map((tab) => {
               const active = selectedShow === tab.id
@@ -341,10 +341,10 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
                 <button
                   key={tab.id}
                   onClick={() => setSelectedShow(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                     active
-                      ? "bg-[#20efe0] text-[#05051f] shadow-[0_0_15px_rgba(32,239,224,0.35)] scale-105"
-                      : "bg-[#0c0c3f]/80 text-[#9a9fc4] border border-[#20205a] hover:border-[#20efe0]/50 hover:text-white"
+                      ? "bg-gradient-to-r from-[#ff5a36] to-[#ea6f2a] text-white shadow-[0_0_16px_rgba(255,90,54,0.4)] scale-105"
+                      : "bg-[#0a0a2e]/85 text-[#cbd3f0] border border-white/[0.1] hover:border-[#ff5a36]/55 hover:text-white"
                   }`}
                 >
                   {tab.label}

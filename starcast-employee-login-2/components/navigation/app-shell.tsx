@@ -6,6 +6,7 @@ import { ResponsiveHeader } from "@/components/responsive-header"
 import { DesktopLeftNav } from "@/components/navigation/desktop-left-nav"
 import { Footer } from "@/components/footer"
 import { useSpaceflight } from "@/components/spaceflight/spaceflight-transition-provider"
+import { getRouteTheme } from "@/lib/route-theme"
 
 // Context to notify child pages that the global AppShell is already rendering the header and footer
 const AppShellContext = createContext(false)
@@ -19,6 +20,7 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const { transitPhase, transitPath } = useSpaceflight()
   const effectivePage = transitPath || pathname
+  const activeRouteTheme = getRouteTheme(effectivePage)
 
   // Full-screen minimal view for auth routes
   const isAuthPage =
@@ -37,6 +39,12 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="public-shell min-h-screen text-[#f5f7ff] bg-[#05051f] flex flex-col selection:bg-[#ea6f2a] selection:text-white">
+      {/* Page-wide route-coordinated atmospheric ambient aura */}
+      <div
+        aria-hidden="true"
+        className="print:hidden pointer-events-none fixed inset-x-0 top-0 h-[560px] z-0 transition-all duration-500"
+        style={{ backgroundImage: activeRouteTheme.pageAuraStyle }}
+      />
       <div className="relative z-10 flex-1 flex flex-col">
         {/* Sticky Global Responsive Header (z-50, stays crisp & highlighted in front of stinger) */}
         <ResponsiveHeader currentPage={effectivePage} isTopLevel={true} />
