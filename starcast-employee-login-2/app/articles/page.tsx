@@ -238,7 +238,7 @@ export default function ArticlesPage() {
         onLogin={() => router.push("/login")}
       />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12 md:py-16 flex-1 w-full overflow-x-hidden">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 md:py-16 flex-1 w-full overflow-x-hidden">
         {/* Page Header — Editorial Emerald Identity */}
         <div className="mb-12 md:mb-16">
           <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 border-b border-[#22b573]/30 pb-8">
@@ -623,7 +623,7 @@ export default function ArticlesPage() {
             </div>
           </div>
         )})()}
-      </main>
+      </div>
       <Footer />
     </div>
   )

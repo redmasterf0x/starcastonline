@@ -644,7 +644,7 @@ export function MusicHubClient({
       </section>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
         {/* Unified Navigation Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#20205a] pb-4">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -1247,7 +1247,7 @@ export function MusicHubClient({
             )}
           </div>
         )}
-      </main>
+      </div>
 
       {/* ── EDIT TRACK MODAL ── */}
       <EditTrackModal

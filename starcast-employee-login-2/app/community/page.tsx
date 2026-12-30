@@ -667,7 +667,7 @@ export default function CommunityPage() {
         onLogin={() => router.push("/login")}
       />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 py-6 md:py-10">
+      <div className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 py-6 md:py-10">
         {/* Hero Section — Cosmic Violet Identity */}
         <div className="mb-6 md:mb-8">
           <div className="flex items-center gap-3.5 mb-2">
@@ -1932,7 +1932,7 @@ export default function CommunityPage() {
           url={shareBandData?.url || ""}
           text={shareBandData?.text}
         />
-      </main>
+      </div>
       <Footer />
     </div>
   )

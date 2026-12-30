@@ -36,13 +36,13 @@ export default async function MerchPage() {
       <div className="relative z-10">
         <ResponsiveHeader currentPage="/merch" />
 
-        <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 pb-16">
           <MerchClient
             initialProducts={products}
             shopTitle={storeInfo.name}
             storeUrl={storeInfo.storeUrl}
           />
-        </main>
+        </div>
 
         <Footer />
       </div>

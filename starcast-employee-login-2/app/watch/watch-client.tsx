@@ -356,7 +356,7 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
       </div>
 
       {/* 3. Main Content: Search Grid or Netflix Shelves */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         {isFiltering ? (
           /* Filtered Results Grid */
           <div>
@@ -497,7 +497,7 @@ export function WatchClient({ initialVideos }: WatchClientProps) {
             )}
           </div>
         )}
-      </main>
+      </div>
 
       {/* 4. Full-Space Video Theater — scrollable page-style layout */}
       {activeVideo && mounted && typeof document !== "undefined" && createPortal(
