@@ -605,6 +605,8 @@ export function BandMusicPanel({ band, onRefreshBand }: BandMusicPanelProps) {
       {/* Hidden audio element for preview */}
       <audio
         ref={audioRef}
+        controlsList="nodownload noplaybackrate"
+        onContextMenu={(e) => e.preventDefault()}
         onEnded={() => setIsPlaying(false)}
         onPause={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}

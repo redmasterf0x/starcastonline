@@ -247,20 +247,6 @@ export function BottomAudioPlayer() {
               </Link>
             )}
 
-            {/* Free MP3 Download */}
-            {currentTrack.allowDownload && (
-              <a
-                href={currentTrack.audioUrl}
-                download={`${currentTrack.title}.mp3`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-2 text-[#7f84ad] hover:text-emerald-400 transition-colors hidden md:block"
-                title="Download MP3"
-              >
-                <Download className="w-4 h-4" />
-              </a>
-            )}
-
             {/* Volume Slider */}
             <div className="hidden sm:flex items-center gap-1.5">
               <button

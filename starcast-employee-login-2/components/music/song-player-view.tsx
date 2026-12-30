@@ -549,14 +549,6 @@ export function SongPlayerView({ track, relatedTracks, initialComments, currentU
                     <Pencil className="w-4 h-4 mr-1.5" /> Edit Song
                   </Button>
                 )}
-                {track.allowDownload && (
-                  <Button
-                    onClick={handleDownload}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl h-11 px-5 shadow-lg shadow-emerald-950/50"
-                  >
-                    <Download className="w-4 h-4 mr-2" /> Free MP3 Download
-                  </Button>
-                )}
 
                 <Button
                   onClick={handleShare}

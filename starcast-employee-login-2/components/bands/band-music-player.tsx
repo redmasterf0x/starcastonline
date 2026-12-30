@@ -408,19 +408,6 @@ export function BandMusicPlayer({
                       <FileText className="w-3.5 h-3.5 mr-1 text-[#ffd166]" /> Liner Notes
                     </Button>
                   )}
-
-                  {/* Download MP3 */}
-                  {currentTrack.allowDownload && (
-                    <Button
-                      asChild
-                      size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-9 px-3 text-xs shadow-md"
-                    >
-                      <a href={currentTrack.audioUrl} download={`${bandName} - ${currentTrack.title}.mp3`}>
-                        <Download className="w-3.5 h-3.5 mr-1" /> Free MP3
-                      </a>
-                    </Button>
-                  )}
                 </div>
               </div>
             </div>
@@ -517,18 +504,6 @@ export function BandMusicPlayer({
                     <Headphones className="w-3 h-3" /> {track.playCount}
                   </span>
                   <span>{formatTime(track.durationSeconds)}</span>
-
-                  {track.allowDownload && (
-                    <a
-                      href={track.audioUrl}
-                      download={`${bandName} - ${track.title}.mp3`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="p-1.5 rounded-lg text-[#9a9fc4] hover:text-emerald-400 hover:bg-[#05052d]"
-                      title="Download Free MP3"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
-                  )}
                 </div>
               </div>
             )

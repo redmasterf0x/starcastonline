@@ -343,6 +343,8 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       */}
       <audio
         ref={audioRef}
+        controlsList="nodownload noplaybackrate"
+        onContextMenu={(e) => e.preventDefault()}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={handleEnded}

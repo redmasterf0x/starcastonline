@@ -348,19 +348,14 @@ export function EditTrackModal({ track, isOpen, onClose, onSaved }: EditTrackMod
             />
           </div>
 
-          {/* Toggles */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-[#05051f] border border-[#20205a]">
+          {/* Stream-Only Notice */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-[#05051f] border border-[#20efe0]/25">
             <div>
-              <p className="text-xs font-semibold text-[#f5f7ff]">Allow Fan Downloads</p>
+              <p className="text-xs font-semibold text-[#20efe0]">Stream-Only Audio Protection</p>
               <p className="text-[11px] text-[#9a9fc4]">
-                Allows listeners to download high quality audio for free.
+                Listeners can stream your track directly in the StarCast Player; direct MP3 downloads are disabled.
               </p>
             </div>
-            <Switch
-              checked={allowDownload}
-              onCheckedChange={setAllowDownload}
-              className="data-[state=checked]:bg-[#20efe0]"
-            />
           </div>
         </div>
 

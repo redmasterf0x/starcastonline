@@ -212,19 +212,9 @@ export function PostAudioPlayer({ tracks, postType, bandName, bandLogo }: PostAu
 
       {/* Actions footer */}
       <div className="flex items-center justify-between pt-1 text-xs">
-        {currentTrack.allow_download !== false ? (
-          <a
-            href={currentTrack.audio_url}
-            download={`${currentTrack.title}.mp3`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-emerald-400 hover:underline flex items-center gap-1 font-medium"
-          >
-            <Download className="w-3 h-3" /> Free MP3 Download
-          </a>
-        ) : (
-          <span />
-        )}
+        <span className="text-[#20efe0]/80 flex items-center gap-1 font-medium text-[11px]">
+          <Headphones className="w-3 h-3" /> Stream-Only in StarCast Player
+        </span>
 
         {currentTrack.slug && (
           <Link
