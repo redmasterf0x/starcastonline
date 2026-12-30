@@ -574,7 +574,7 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
         const isActive = transitPhase === "fading-out" || transitPhase === "warping"
         return (
           <div
-            className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden transition-opacity duration-200 ${
+            className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden transition-opacity duration-300 ${
               isAuthPage
                 ? "top-0 left-0"
                 : hasLeftNav
@@ -587,14 +587,14 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
             <div
               className="absolute inset-0 backdrop-blur-md"
               style={{
-                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.88) 70%)`,
+                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.84) 70%)`,
               }}
             />
 
             {/* Sleek horizontal neon broadcast light-sweep beam */}
             <div
               className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] transition-transform duration-300 ease-out ${
-                isActive ? "scale-x-100 opacity-95" : "scale-x-0 opacity-0"
+                isActive ? "scale-x-100 opacity-90" : "scale-x-0 opacity-0"
               }`}
               style={{
                 background: `linear-gradient(90deg, transparent 0%, ${stingerTheme.accentHex} 35%, ${stingerTheme.secondaryHex} 65%, transparent 100%)`,
@@ -602,32 +602,28 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
               }}
             />
 
-            {/* Centered All-Black StarCast Logo Mask with Route-Color Backlight */}
+            {/* Centered High-Contrast Monochrome StarCast Mascot Logo with Luminous Route-Color Backlight */}
             <div className="absolute inset-0 flex items-center justify-center p-4">
               <div
                 className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
-                  isActive ? "scale-100 opacity-100" : "scale-110 opacity-0"
+                  isActive ? "scale-100 opacity-100" : "scale-105 opacity-0"
                 }`}
               >
-                {/* Soft route-colored luminous aura behind the black silhouette */}
+                {/* Bright route-colored luminous backlight so the dark planet & white astronaut pop clearly */}
                 <div
-                  className="absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full blur-3xl opacity-75"
+                  className="absolute w-48 h-48 sm:w-64 sm:h-64 rounded-full blur-3xl opacity-85"
                   style={{
-                    background: `radial-gradient(circle, ${stingerTheme.accentHex} 0%, ${stingerTheme.secondaryHex}66 45%, transparent 72%)`,
+                    background: `radial-gradient(circle, ${stingerTheme.accentHex} 0%, ${stingerTheme.secondaryHex}80 45%, transparent 72%)`,
                   }}
                 />
-                {/* Pure all-black masked StarCast mascot logo */}
+                {/* Crisp monochrome StarCast mascot (white astronaut + dark planet + full intact ring) */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/starcast-mascot.webp"
                   alt=""
-                  className="relative w-32 h-32 sm:w-44 sm:h-44 object-contain brightness-0 opacity-90 select-none"
+                  className="relative w-36 h-36 sm:w-48 sm:h-48 object-contain opacity-95 select-none"
                   style={{
-                    filter: `brightness(0) drop-shadow(0 0 18px ${stingerTheme.accentHex})`,
-                    WebkitMaskImage:
-                      "radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 58%, rgba(0,0,0,0.45) 85%, rgba(0,0,0,0) 100%)",
-                    maskImage:
-                      "radial-gradient(circle at 50% 50%, rgba(0,0,0,1) 58%, rgba(0,0,0,0.45) 85%, rgba(0,0,0,0) 100%)",
+                    filter: `grayscale(1) contrast(1.35) brightness(1.05) drop-shadow(0 0 22px ${stingerTheme.accentHex})`,
                   }}
                 />
               </div>
