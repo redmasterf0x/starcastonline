@@ -58,7 +58,7 @@ export async function updateMyProfile(fields: {
 }) {
   const userId = await getUserId()
   const [current] = await db
-    .select({ phone: profiles.phone })
+    .select({ phone: profiles.phone, username: profiles.username })
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .limit(1)
@@ -93,6 +93,12 @@ export async function updateMyProfile(fields: {
       ...(fields.profilePic !== undefined && { profilePic: fields.profilePic }),
     })
     .where(eq(profiles.userId, userId))
+
+  if (current?.username) {
+    revalidatePath(`/u/${current.username}`)
+  }
+  revalidatePath(`/profile/${userId}`)
+  revalidatePath("/dashboard")
 }
 
 /** Get the signed-in user's saved articles with title/slug. */

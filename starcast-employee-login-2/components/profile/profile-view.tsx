@@ -10,7 +10,7 @@ import {
   acceptFriendRequest,
   removeFriendship,
 } from "@/app/actions/community"
-import { equipProfileCosmetics } from "@/app/actions/profile"
+import { equipProfileCosmetics, updateMyProfile } from "@/app/actions/profile"
 import {
   PROFILE_FRAMES,
   PROFILE_BANNERS,
@@ -23,6 +23,9 @@ import {
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
@@ -55,6 +58,8 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Camera,
+  AlertCircle,
 } from "lucide-react"
 import { ResponsiveHeader } from "@/components/responsive-header"
 import { Footer } from "@/components/footer"
@@ -253,6 +258,18 @@ export function ProfileView({ userId }: { userId: string }) {
   const [savingCosmetics, setSavingCosmetics] = useState(false)
   const [cosmeticError, setCosmeticError] = useState<string | null>(null)
 
+  // In-Page Edit Profile Modal State
+  const [editProfileOpen, setEditProfileOpen] = useState(false)
+  const [editFirstName, setEditFirstName] = useState("")
+  const [editLastName, setEditLastName] = useState("")
+  const [editBio, setEditBio] = useState("")
+  const [editLocation, setEditLocation] = useState("")
+  const [editWebsite, setEditWebsite] = useState("")
+  const [editProfilePic, setEditProfilePic] = useState("")
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [editProfileError, setEditProfileError] = useState<string | null>(null)
+
   const [selectedPhotoPreview, setSelectedPhotoPreview] = useState<{
     url: string
     postTitle?: string
@@ -313,6 +330,86 @@ export function ProfileView({ userId }: { userId: string }) {
     setPreviewBannerId(profile.equipped_banner || "cosmic-grid")
     setCosmeticError(null)
     setWardrobeOpen(true)
+  }
+
+  const openEditProfile = () => {
+    if (!profile) return
+    setEditFirstName(profile.first_name || "")
+    setEditLastName(profile.last_name || "")
+    setEditBio(profile.bio || "")
+    setEditLocation(profile.location || "")
+    setEditWebsite(profile.website || "")
+    setEditProfilePic(profile.profile_pic || "")
+    setEditProfileError(null)
+    setEditProfileOpen(true)
+  }
+
+  const handleUploadEditAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) {
+      setEditProfileError("Image exceeds 5MB limit.")
+      return
+    }
+    setUploadingAvatar(true)
+    setEditProfileError(null)
+    try {
+      const uploadData = new FormData()
+      uploadData.append("file", file)
+      uploadData.append("folder", "avatars")
+      const res = await fetch("/api/upload", { method: "POST", body: uploadData })
+      if (!res.ok) {
+        setEditProfileError("Failed to upload image. Please try another photo.")
+        return
+      }
+      const { url: publicUrl } = await res.json()
+      setEditProfilePic(publicUrl)
+    } catch {
+      setEditProfileError("Failed to upload image.")
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
+  const handleSaveProfileEdits = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!profile || savingProfile) return
+    if (!editFirstName.trim()) {
+      setEditProfileError("First name is required.")
+      return
+    }
+    setSavingProfile(true)
+    setEditProfileError(null)
+    try {
+      await updateMyProfile({
+        firstName: editFirstName.trim(),
+        lastName: editLastName.trim(),
+        bio: editBio,
+        location: editLocation.trim(),
+        website: editWebsite.trim(),
+        profilePic: editProfilePic,
+      })
+      const normalizedWebsite = editWebsite.trim()
+        ? /^https?:\/\//i.test(editWebsite.trim())
+          ? editWebsite.trim()
+          : `https://${editWebsite.trim()}`
+        : ""
+      setProfile({
+        ...profile,
+        first_name: editFirstName.trim(),
+        last_name: editLastName.trim(),
+        bio: editBio,
+        location: editLocation.trim(),
+        website: normalizedWebsite,
+        profile_pic: editProfilePic,
+      })
+      setEditProfileOpen(false)
+      router.refresh()
+    } catch (err: any) {
+      setEditProfileError(err?.message || "Failed to save profile changes.")
+    } finally {
+      setSavingProfile(false)
+    }
   }
 
   const handleSaveCosmetics = async () => {
@@ -440,13 +537,14 @@ export function ProfileView({ userId }: { userId: string }) {
               <Palette className="w-4 h-4 shrink-0" />
               Frames &amp; Banners
             </button>
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md text-[#f5f7ff] text-xs sm:text-sm font-medium hover:bg-white/20 transition-colors border border-white/15 shadow-lg"
+            <button
+              type="button"
+              onClick={openEditProfile}
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md text-[#f5f7ff] text-xs sm:text-sm font-medium hover:bg-white/20 transition-colors border border-white/15 shadow-lg cursor-pointer"
             >
               <Settings className="w-4 h-4 shrink-0" />
               Edit Profile
-            </Link>
+            </button>
           </div>
         )}
       </div>
@@ -1169,6 +1267,147 @@ export function ProfileView({ userId }: { userId: string }) {
               Save &amp; Equip
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* In-Page Edit Profile Dialog */}
+      <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
+        <DialogContent className="bg-[#0c0c3f] border-[#20205a] max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-[#f5f7ff] text-xl font-extrabold flex items-center gap-2">
+              <Settings className="w-5 h-5 text-[#20efe0]" />
+              Edit Profile
+            </DialogTitle>
+            <DialogDescription className="text-[#9a9fc4]">
+              Update your photo, name, bio, location, and website right here.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveProfileEdits} className="space-y-4 pt-1">
+            {/* Avatar Upload Preview */}
+            <div className="flex items-center gap-4 rounded-2xl border border-[#20205a] bg-[#05052d]/70 p-4">
+              <FramedAvatar
+                src={editProfilePic}
+                initials={`${editFirstName?.[0] || ""}${editLastName?.[0] || ""}` || initials}
+                frame={equippedFrame}
+                size="sm"
+              />
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <p className="text-sm font-bold text-[#f5f7ff]">Profile Photo</p>
+                <p className="text-xs text-[#9a9fc4]">JPG, PNG, or WebP up to 5MB.</p>
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#20205a]/70 hover:bg-[#20205a] text-[#f5f7ff] text-xs font-semibold border border-[#3a3a8a] transition-colors cursor-pointer">
+                  {uploadingAvatar ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#20efe0]" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5 text-[#20efe0]" />
+                  )}
+                  {uploadingAvatar ? "Uploading..." : "Change Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadEditAvatar}
+                    disabled={uploadingAvatar}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-first-name">First Name</Label>
+                <Input
+                  id="edit-first-name"
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                  required
+                  className="bg-[#05052d] border-[#20205a] text-[#f5f7ff]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-last-name">Last Name</Label>
+                <Input
+                  id="edit-last-name"
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
+                  className="bg-[#05052d] border-[#20205a] text-[#f5f7ff]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bio">Bio</Label>
+              <Textarea
+                id="edit-bio"
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                rows={3}
+                placeholder="Tell the StarCast community a bit about yourself..."
+                className="bg-[#05052d] border-[#20205a] text-[#f5f7ff] resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  placeholder="Topeka, KS"
+                  className="bg-[#05052d] border-[#20205a] text-[#f5f7ff]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-website">Website</Label>
+                <Input
+                  id="edit-website"
+                  value={editWebsite}
+                  onChange={(e) => setEditWebsite(e.target.value)}
+                  placeholder="https://..."
+                  className="bg-[#05052d] border-[#20205a] text-[#f5f7ff]"
+                />
+              </div>
+            </div>
+
+            {editProfileError && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{editProfileError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#20205a]/70">
+              <Link
+                href="/dashboard"
+                className="text-xs text-[#9a9fc4] hover:text-[#20efe0] transition-colors"
+              >
+                Phone &amp; account settings &rarr;
+              </Link>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditProfileOpen(false)}
+                  className="border-[#20205a] bg-[#05052d] text-[#dbe0fb] rounded-xl"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingProfile || uploadingAvatar}
+                  className="bg-[#ea6f2a] hover:bg-[#bc3f00] text-white font-bold rounded-xl"
+                >
+                  {savingProfile ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <Check className="w-4 h-4 mr-2" />
+                  )}
+                  Save Profile
+                </Button>
+              </div>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
 
