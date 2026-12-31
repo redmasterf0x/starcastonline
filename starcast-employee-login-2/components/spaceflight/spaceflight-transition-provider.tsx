@@ -568,62 +568,79 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
         aria-hidden="true"
       />
 
-      {/* Modern 2026 Broadcast Light-Sweep Stinger (Route-color-coordinated, smooth fade, never clips or sticks) */}
+      {/* Modern 2026 Broadcast Light-Sweep Stinger (Route-color-coordinated, iOS Safari GPU-safe, never clips or sticks) */}
       {(() => {
         const stingerTheme = getRouteTheme(transitPath || pathname)
         const isActive = transitPhase === "fading-out" || transitPhase === "warping"
         return (
           <div
-            className={`print:hidden fixed bottom-0 right-0 z-[35] pointer-events-none overflow-hidden transition-opacity duration-300 ${
+            className={`print:hidden fixed pointer-events-none overflow-hidden transition-opacity duration-300 transform-gpu ${
               isAuthPage
-                ? "top-0 left-0"
+                ? "inset-0 h-[100dvh] z-[60]"
                 : hasLeftNav
-                ? "top-16 sm:top-[72px] left-0 lg:left-56 xl:left-60"
-                : "top-16 sm:top-[72px] left-0"
+                ? "inset-0 h-[100dvh] z-[60] lg:h-auto lg:top-[72px] lg:bottom-0 lg:right-0 lg:left-56 xl:left-60 lg:z-[35]"
+                : "inset-0 h-[100dvh] z-[60] lg:h-auto lg:top-[72px] lg:bottom-0 lg:inset-x-0 lg:z-[35]"
             } ${isActive ? "opacity-100" : "opacity-0"}`}
+            style={{
+              WebkitBackfaceVisibility: "hidden",
+              backfaceVisibility: "hidden",
+              willChange: "opacity",
+            }}
             aria-hidden="true"
           >
-            {/* Frosted deep-space veil */}
+            {/* Deep-space veil (backdrop-blur only on sm+ to avoid iOS Safari opacity+backdrop-filter flicker) */}
             <div
-              className="absolute inset-0 backdrop-blur-md"
+              className="absolute inset-0 sm:backdrop-blur-md"
               style={{
-                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.84) 70%)`,
+                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.90) 68%)`,
               }}
             />
 
             {/* Sleek horizontal neon broadcast light-sweep beam */}
             <div
-              className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] transition-transform duration-300 ease-out ${
+              className={`absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] transition-transform duration-300 ease-out transform-gpu ${
                 isActive ? "scale-x-100 opacity-90" : "scale-x-0 opacity-0"
               }`}
               style={{
                 background: `linear-gradient(90deg, transparent 0%, ${stingerTheme.accentHex} 35%, ${stingerTheme.secondaryHex} 65%, transparent 100%)`,
-                boxShadow: `0 0 24px ${stingerTheme.accentHex}`,
+                boxShadow: `0 0 20px ${stingerTheme.accentHex}`,
+                willChange: "transform, opacity",
               }}
             />
 
-            {/* Centered High-Contrast Monochrome StarCast Mascot Logo with Luminous Route-Color Backlight */}
+            {/* Centered High-Contrast Monochrome StarCast Mascot Logo with Pure Radial-Gradient Backlight (no blur-3xl/drop-shadow WebKit bugs) */}
             <div className="absolute inset-0 flex items-center justify-center p-4">
               <div
-                className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
-                  isActive ? "scale-100 opacity-100" : "scale-105 opacity-0"
+                className={`relative flex items-center justify-center transition-transform duration-300 ease-out transform-gpu ${
+                  isActive ? "scale-100" : "scale-95"
                 }`}
+                style={{
+                  WebkitBackfaceVisibility: "hidden",
+                  backfaceVisibility: "hidden",
+                  willChange: "transform",
+                }}
               >
-                {/* Bright route-colored luminous backlight so the dark planet & white astronaut pop clearly */}
+                {/* Smooth pure radial-gradient halo (100% iOS Safari GPU-safe — zero blur-3xl clipping) */}
                 <div
-                  className="absolute w-48 h-48 sm:w-64 sm:h-64 rounded-full blur-3xl opacity-85"
+                  className="pointer-events-none absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full"
                   style={{
-                    background: `radial-gradient(circle, ${stingerTheme.accentHex} 0%, ${stingerTheme.secondaryHex}80 45%, transparent 72%)`,
+                    background: `radial-gradient(circle, ${stingerTheme.accentHex}d9 0%, ${stingerTheme.secondaryHex}66 34%, ${stingerTheme.accentHex}1f 56%, transparent 72%)`,
                   }}
                 />
-                {/* Crisp monochrome StarCast mascot (white astronaut + dark planet + full intact ring) */}
+                {/* Crisp monochrome StarCast mascot (explicit dimensions + eager/sync decode so iPhone never stretches or pops) */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/starcast-mascot.webp"
                   alt=""
-                  className="relative w-36 h-36 sm:w-48 sm:h-48 object-contain opacity-95 select-none"
+                  width={192}
+                  height={192}
+                  loading="eager"
+                  decoding="sync"
+                  className="relative w-32 h-32 sm:w-48 sm:h-48 aspect-square shrink-0 object-contain opacity-95 select-none"
                   style={{
-                    filter: `grayscale(1) contrast(1.35) brightness(1.05) drop-shadow(0 0 22px ${stingerTheme.accentHex})`,
+                    filter: "grayscale(1) contrast(1.3) brightness(1.08)",
+                    WebkitTransform: "translateZ(0)",
+                    transform: "translateZ(0)",
                   }}
                 />
               </div>
