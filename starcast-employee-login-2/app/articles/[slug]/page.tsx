@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { getArticleBySlug } from "@/app/actions/articles"
 import ArticleContent from "./article-content"
 
+export const dynamic = "force-dynamic"
+
 type Props = {
   params: Promise<{ slug: string }>
 }
@@ -17,6 +19,31 @@ function cleanText(input?: string | null): string {
     .trim()
 }
 
+function extractFirstArticleImage(article: {
+  thumbnailUrl?: string | null
+  images?: unknown
+  content?: string | null
+}): string | null {
+  if (article.thumbnailUrl?.trim()) return article.thumbnailUrl.trim()
+
+  const imgs = article.images as Array<{ url?: string } | string> | null | undefined
+  if (Array.isArray(imgs) && imgs.length > 0) {
+    for (const item of imgs) {
+      const url = typeof item === "string" ? item.trim() : item?.url?.trim()
+      if (url) return url
+    }
+  }
+
+  if (article.content) {
+    const mdMatch = article.content.match(/!\[[^\]]*\]\(([^)\s]+)\)/)
+    if (mdMatch?.[1]) return mdMatch[1].trim()
+    const htmlMatch = article.content.match(/<img[^>]+src=["']([^"']+)["']/i)
+    if (htmlMatch?.[1]) return htmlMatch[1].trim()
+  }
+
+  return null
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const decodedSlug = decodeURIComponent(slug)
@@ -28,8 +55,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     article = null
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://starcast.online"
-  const encodedSlug = encodeURIComponent(slug)
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "https://starcast.online"
+  ).replace(/\/$/, "")
+  const encodedSlug = encodeURIComponent(decodedSlug)
   const canonicalUrl = `${baseUrl}/articles/${encodedSlug}`
 
   if (!article) {
@@ -49,58 +80,58 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
   }
 
-  const authorName = cleanText(`${article.authorFirstName || ""} ${article.authorLastName || ""}`) || "StarCast Media"
-  const rawExcerpt = cleanText(article.excerpt || article.content)
-  const description = rawExcerpt.length > 180 ? rawExcerpt.slice(0, 177) + "..." : rawExcerpt || "Read this article on StarCast Online"
+  const cleanTitle = cleanText(article.title) || "StarCast Article"
+  const authorName =
+    cleanText(`${article.authorFirstName || ""} ${article.authorLastName || ""}`) ||
+    "StarCast Media"
+  const rawExcerpt = cleanText(article.excerpt || article.subtitle || article.content)
+  const description =
+    rawExcerpt.length > 180
+      ? rawExcerpt.slice(0, 177) + "..."
+      : rawExcerpt || "Read this article on StarCast Online."
 
-  const dynamicOgUrl = `${baseUrl}/api/og-card/${encodedSlug}`
+  const toAbsoluteUrl = (raw?: string | null) => {
+    const clean = raw?.trim()
+    if (!clean) return null
+    if (clean.startsWith("https://") || clean.startsWith("http://")) return clean
+    return `${baseUrl}${clean.startsWith("/") ? "" : "/"}${clean}`
+  }
 
-  const directImageUrl = article.thumbnailUrl
-    ? (article.thumbnailUrl.startsWith("http") ? article.thumbnailUrl : `${baseUrl}${article.thumbnailUrl.startsWith("/") ? "" : "/"}${article.thumbnailUrl}`)
-    : null
-
-  const images = [
-    ...(directImageUrl
-      ? [
-          {
-            url: directImageUrl,
-            width: 1200,
-            height: 630,
-            alt: article.title,
-          },
-        ]
-      : []),
-    {
-      url: dynamicOgUrl,
-      width: 1200,
-      height: 630,
-      alt: article.title,
-      type: "image/png",
-    },
-  ]
+  const rawArticleImg = extractFirstArticleImage(article)
+  const directImageUrl = toAbsoluteUrl(rawArticleImg)
+  const fallbackOgUrl = `${baseUrl}/api/og-card/${encodedSlug}`
+  const primaryImageUrl = directImageUrl || fallbackOgUrl
 
   return {
-    title: { absolute: `${article.title} | StarCast` },
+    title: { absolute: `${cleanTitle} | StarCast Media` },
     description,
     authors: authorName ? [{ name: authorName }] : undefined,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: article.title,
+      title: cleanTitle,
       description,
       type: "article",
       url: canonicalUrl,
       publishedTime: article.createdAt ? new Date(article.createdAt).toISOString() : undefined,
       authors: authorName ? [authorName] : undefined,
       siteName: "StarCast Media",
-      images,
+      images: [
+        {
+          url: primaryImageUrl,
+          secureUrl: primaryImageUrl,
+          width: 1200,
+          height: 630,
+          alt: cleanTitle,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
-      title: article.title,
+      title: cleanTitle,
       description,
-      images: [dynamicOgUrl],
+      images: [primaryImageUrl],
     },
   }
 }

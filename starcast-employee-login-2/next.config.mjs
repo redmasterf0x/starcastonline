@@ -20,9 +20,8 @@ const nextConfig = {
   },
   // Disable trailing slash redirects so webhooks work
   skipTrailingSlashRedirect: true,
-  // Ensure OpenGraph & Twitter <meta> tags render inside <head> for social/search crawlers without blocking streaming SSR for human visitors
-  htmlLimitedBots:
-    /facebookexternalhit|Facebot|Twitterbot|Discordbot|Slackbot|WhatsApp|LinkedInBot|TelegramBot|Applebot|iMessage|Pinterest|Googlebot|bingbot|DuckDuckBot|MetaInspector/i,
+  // Always render OpenGraph & Twitter <meta> tags inside <head> (never streamed into <body>) so Facebook, Meta, iMessage, Discord, and all crawlers always read og:image/og:description reliably even behind CDN proxies
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       {
