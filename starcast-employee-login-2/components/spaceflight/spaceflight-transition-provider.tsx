@@ -588,11 +588,11 @@ export function SpaceflightTransitionProvider({ children }: { children: ReactNod
             }}
             aria-hidden="true"
           >
-            {/* Deep-space veil (backdrop-blur only on sm+ to avoid iOS Safari opacity+backdrop-filter flicker) */}
+            {/* Deep-space veil (95% opaque base on mobile so closing menu text never bleeds through; frosted glass on sm+) */}
             <div
-              className="absolute inset-0 sm:backdrop-blur-md"
+              className="absolute inset-0 bg-[#05051f]/95 sm:bg-transparent sm:backdrop-blur-md"
               style={{
-                background: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.90) 68%)`,
+                backgroundImage: `radial-gradient(circle at 50% 45%, ${stingerTheme.glowRgba}, rgba(5, 5, 31, 0.90) 68%)`,
               }}
             />
 
