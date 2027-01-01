@@ -8,7 +8,7 @@ import { Footer } from "@/components/footer"
 export const revalidate = 1800 // Revalidate every 30 minutes
 
 export const metadata: Metadata = {
-  title: "Watch Topeka Shows & Live Broadcasts | StarCast Media YouTube Network",
+  title: { absolute: "Watch Topeka Shows & Live Broadcasts | StarCast Media" },
   description:
     "Stream uncut podcasts, interviews, and live music studio performances directly from StarCast Media (@starcastlivemedia) — Topeka's premier YouTube media company and video broadcast studio. Featuring The Observation Deck, The Psyco G Spot, Star Talk, Talkin' With 40, The Middle Show, and Hollywood: After Babylon.",
   keywords: [
@@ -62,8 +62,46 @@ export const metadata: Metadata = {
 export default async function WatchPage() {
   const videos = await getWatchVideos()
 
+  const videoListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "StarCast Media Shows & Broadcasts",
+    itemListElement: videos.slice(0, 12).map((v, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      item: {
+        "@type": "VideoObject",
+        name: v.title,
+        description: `Watch ${v.title} from ${v.show || "StarCast Media"} in Topeka, KS.`,
+        thumbnailUrl: [v.thumbnail],
+        uploadDate: new Date().toISOString().slice(0, 10),
+        embedUrl: `https://www.youtube.com/embed/${v.id}`,
+        contentUrl: `https://www.youtube.com/watch?v=${v.id}`,
+        creator: {
+          "@type": "Organization",
+          "@id": "https://starcast.online/#organization",
+          name: "StarCast Media",
+          url: "https://starcast.online",
+        },
+        publisher: {
+          "@type": "Organization",
+          "@id": "https://starcast.online/#organization",
+          name: "StarCast Media",
+          logo: {
+            "@type": "ImageObject",
+            url: "https://starcast.online/images/spacemanlogo.png",
+          },
+        },
+      },
+    })),
+  }
+
   return (
     <div className="min-h-screen bg-[#05051a] flex flex-col selection:bg-[#ea6f2a] selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(videoListJsonLd) }}
+      />
       <ResponsiveHeader />
       <div className="flex-1">
         <Suspense

@@ -22,8 +22,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "StarCast Media | Topeka's Premier Media Company, Broadcast Studio & Live Tickets",
-    template: "%s | StarCast Media — Topeka, KS",
+    default: "StarCast Media | Topeka Video, Podcast Studio & Tickets",
+    template: "%s | StarCast Media",
   },
   description:
     "StarCast Media (@starcastlivemedia) is Topeka's leading local media company, YouTube broadcast network, video & podcast production studio, artist music platform, and live event ticketing hub in Topeka, Kansas.",
