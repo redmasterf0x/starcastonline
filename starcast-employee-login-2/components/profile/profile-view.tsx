@@ -1379,7 +1379,7 @@ export function ProfileView({ userId }: { userId: string }) {
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#20205a]/70">
               <Link
-                href="/dashboard"
+                href="/dashboard?tab=settings"
                 className="text-xs text-[#9a9fc4] hover:text-[#20efe0] transition-colors"
               >
                 Phone &amp; account settings &rarr;
